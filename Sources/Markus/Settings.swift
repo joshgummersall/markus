@@ -1,0 +1,80 @@
+import AppKit
+import MarkusCore
+
+/// The config file plus any menu choices made since it last changed.
+final class Settings {
+    private(set) var config = Config()
+    private(set) var themeCSS = ""
+    private(set) var problem: String?
+    var onChange: () -> Void = {}
+
+    private var file = Config()
+    private var fileProblem: String?
+    private var configWatcher: FileWatcher?
+    private var themeWatcher: FileWatcher?
+
+    init() {
+        readFile()
+        config = file
+        loadTheme()
+        configWatcher = FileWatcher(Paths.settings) { [weak self] in self?.fileChanged() }
+    }
+
+    /// Applies a menu choice. It lasts until the config file changes or the app quits.
+    func override(_ change: (inout Config) -> Void) {
+        change(&config)
+        loadTheme()
+        onChange()
+    }
+
+    func resetZoom() {
+        override { $0.zoom = file.zoom }
+    }
+
+    var themeNames: [String] {
+        let names = Theme.names(in: Paths.builtInThemes) + Theme.names(in: Paths.userThemes)
+        return Set(names).sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+    }
+
+    private func fileChanged() {
+        let (oldFile, oldProblem) = (file, fileProblem)
+        readFile()
+        guard file != oldFile || fileProblem != oldProblem else { return }
+        if file != oldFile { config = file }
+        loadTheme()
+        onChange()
+    }
+
+    /// Keeps the last working settings when the file has an error.
+    private func readFile() {
+        fileProblem = nil
+        guard FileManager.default.fileExists(atPath: Paths.settings.path) else {
+            file = Config()
+            return
+        }
+        do {
+            file = try Config(toml: String(contentsOf: Paths.settings, encoding: .utf8))
+        } catch {
+            fileProblem = "config.toml: \(error)"
+        }
+    }
+
+    private func loadTheme() {
+        problem = fileProblem
+        let user = Paths.userThemes.appending(path: config.theme + ".css")
+        let builtIn = Paths.builtInThemes.appending(path: config.theme + ".css")
+        themeWatcher = FileWatcher(user) { [weak self] in
+            self?.loadTheme()
+            self?.onChange()
+        }
+        if let css = [user, builtIn].lazy.compactMap({ try? String(contentsOf: $0, encoding: .utf8) }).first {
+            themeCSS = css
+        } else {
+            problem = problem ?? "Theme “\(config.theme)” was not found in \(Paths.userThemes.path)"
+            if themeCSS.isEmpty {
+                let fallback = Paths.builtInThemes.appending(path: "writer.css")
+                themeCSS = (try? String(contentsOf: fallback, encoding: .utf8)) ?? ""
+            }
+        }
+    }
+}

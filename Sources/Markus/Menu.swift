@@ -1,0 +1,115 @@
+import AppKit
+import MarkusCore
+
+extension AppDelegate: NSMenuDelegate {
+    private static let recentMenu = "Open Recent"
+    private static let themeMenu = "Theme"
+
+    func makeMenu() -> NSMenu {
+        let bar = NSMenu()
+        func add(_ title: String, _ items: [NSMenuItem]) {
+            let menu = NSMenu(title: title)
+            menu.items = items
+            let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+            item.submenu = menu
+            bar.addItem(item)
+            if title == "Window" { NSApp.windowsMenu = menu }
+        }
+
+        let hideOthers = item("Hide Others", #selector(NSApplication.hideOtherApplications), "h", [.command, .option])
+        add("Markus", [
+            item("About Markus", #selector(NSApplication.orderFrontStandardAboutPanel(_:))), .separator(),
+            item("Settings…", #selector(openSettings), ","), .separator(),
+            item("Hide Markus", #selector(NSApplication.hide), "h"), hideOthers,
+            item("Show All", #selector(NSApplication.unhideAllApplications)), .separator(),
+            item("Quit Markus", #selector(NSApplication.terminate), "q"),
+        ])
+        add("File", [
+            item("Open…", #selector(openDocument), "o"), submenu(Self.recentMenu), .separator(),
+            item("Open in Editor", #selector(openInEditor), "e"), .separator(),
+            item("Close Tab", #selector(NSWindow.performClose), "w"),
+            item("Reopen Closed Tab", #selector(reopenClosedTab), "t", [.command, .shift]),
+        ])
+        add("Edit", [
+            item("Copy", #selector(NSText.copy(_:)), "c"),
+            item("Paste", #selector(NSText.paste(_:)), "v"),
+            item("Select All", #selector(NSText.selectAll(_:)), "a"), .separator(),
+            item("Find…", #selector(showFind), "f"),
+            item("Find Next", #selector(findNext), "g"),
+            item("Find Previous", #selector(findPrevious), "g", [.command, .shift]),
+        ])
+        let appearance = submenu("Appearance")
+        appearance.submenu!.items = zip(Appearance.allCases, ["Match System", "Light", "Dark"]).map { value, title in
+            let choice = item(title, #selector(chooseAppearance))
+            choice.representedObject = value.rawValue
+            return choice
+        }
+        add("View", [
+            submenu(Self.themeMenu), appearance, .separator(),
+            item("Zoom In", #selector(zoomIn), "+"),
+            item("Zoom Out", #selector(zoomOut), "-"),
+            item("Actual Size", #selector(zoomReset), "0"), .separator(),
+            item("Outline", #selector(toggleOutline), "s", [.command, .control]),
+            item("Back", #selector(goBack), "["),
+            item("Forward", #selector(goForward), "]"), .separator(),
+            item("Enter Full Screen", #selector(NSWindow.toggleFullScreen), "f", [.command, .control]),
+        ])
+        let tabs = (1...9).map { number in
+            let choice = item("Tab \(number)", #selector(selectTab), "\(number)")
+            choice.tag = number
+            choice.isHidden = true
+            choice.allowsKeyEquivalentWhenHidden = true
+            return choice
+        }
+        // "=" is the unshifted "+" key on most keyboards.
+        let zoomInUnshifted = item("Zoom In", #selector(zoomIn), "=")
+        zoomInUnshifted.isHidden = true
+        zoomInUnshifted.allowsKeyEquivalentWhenHidden = true
+        add("Window", [
+            item("Minimize", #selector(NSWindow.performMiniaturize), "m"),
+            item("Zoom", #selector(NSWindow.performZoom)), .separator(),
+        ] + tabs + [zoomInUnshifted])
+        return bar
+    }
+
+    private func item(
+        _ title: String, _ action: Selector, _ key: String = "", _ modifiers: NSEvent.ModifierFlags = .command
+    ) -> NSMenuItem {
+        let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
+        item.keyEquivalentModifierMask = modifiers
+        return item
+    }
+
+    /// A submenu that `menuNeedsUpdate` can fill each time it opens.
+    private func submenu(_ title: String) -> NSMenuItem {
+        let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+        item.submenu = NSMenu(title: title)
+        item.submenu!.delegate = self
+        return item
+    }
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        switch menu.title {
+        case Self.recentMenu:
+            let recent = NSDocumentController.shared.recentDocumentURLs
+            menu.items = recent.map { url in
+                let choice = item(url.lastPathComponent, #selector(openRecent))
+                choice.representedObject = url
+                choice.toolTip = url.path
+                return choice
+            }
+            menu.addItem(.separator())
+            let clear = item("Clear Menu", #selector(NSDocumentController.clearRecentDocuments))
+            clear.target = NSDocumentController.shared
+            menu.addItem(clear)
+        case Self.themeMenu:
+            menu.items = settings.themeNames.map { name in
+                let choice = item(name, #selector(chooseTheme))
+                choice.state = name == settings.config.theme ? .on : .off
+                return choice
+            }
+        default:
+            break
+        }
+    }
+}

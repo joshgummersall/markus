@@ -1,0 +1,393 @@
+import AppKit
+import MarkusCore
+import WebKit
+
+/// A document and a position in it.
+struct Place {
+    var url: URL
+    var scroll = 0.0
+}
+
+/// One tab and its history. macOS shows each tab as a window in a tab group, so a tab owns a window.
+final class Tab: NSObject, NSWindowDelegate {
+    let window: NSWindow
+    /// The document on screen, or nil for an empty tab.
+    private(set) var place: Place?
+    private var backward: [Place] = []
+    private var forward: [Place] = []
+
+    private unowned let app: AppDelegate
+    private let split = NSSplitViewController()
+    // Building these takes a third of the time to open a tab, so they wait until first use.
+    private lazy var outlineItem = makeOutline()
+    private lazy var findBar = makeFindBar()
+    private let banner = Banner()
+    private let destination = NSTextField(labelWithString: "")
+    private let stack = NSStackView()
+
+    private var headings: [Heading] = [] {
+        didSet { outline?.headings = headings }
+    }
+    private weak var outline: OutlineController?
+    private var page: Page?
+    private var watcher: FileWatcher?
+    private var shownData: Data?
+    private var fileProblem: String?
+    private var anchor: String?
+    private var remoteImages: Bool
+    private var loading: Task<Void, Never>?
+
+    /// Called after a render reaches the screen. Used only by the benchmark.
+    var onPaint: (() -> Void)?
+
+    init(app: AppDelegate, place: Place?, anchor: String? = nil) {
+        self.app = app
+        self.place = place
+        self.anchor = anchor
+        remoteImages = app.settings.config.remoteImages
+        window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 960, height: 1000),
+            styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: true)
+        super.init()
+        buildWindow()
+        settingsChanged()
+    }
+
+    private func buildWindow() {
+        window.isReleasedWhenClosed = false
+        window.isRestorable = false // Session.swift restores windows.
+        window.tabbingMode = .preferred
+        window.tabbingIdentifier = "document"
+        showTitle()
+        window.delegate = self
+
+        stack.orientation = .vertical
+        stack.spacing = 0
+        stack.setViews([banner], in: .top)
+        banner.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
+
+        let content = DropView()
+        content.onDrop = { [weak self] urls in self?.app.open(urls) }
+        destination.font = .systemFont(ofSize: 11)
+        destination.lineBreakMode = .byTruncatingMiddle
+        destination.drawsBackground = true
+        destination.backgroundColor = .windowBackgroundColor
+        destination.isHidden = true
+        destination.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        for view in [stack, destination] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            content.addSubview(view)
+        }
+        NSLayoutConstraint.activate([
+            stack.topAnchor.constraint(equalTo: content.topAnchor),
+            stack.bottomAnchor.constraint(equalTo: content.bottomAnchor),
+            stack.leadingAnchor.constraint(equalTo: content.leadingAnchor),
+            stack.trailingAnchor.constraint(equalTo: content.trailingAnchor),
+            destination.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 6),
+            destination.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -6),
+            destination.trailingAnchor.constraint(lessThanOrEqualTo: content.trailingAnchor, constant: -6),
+        ])
+        let main = NSViewController()
+        main.view = content
+        split.addSplitViewItem(NSSplitViewItem(viewController: main))
+        setOutline(visible: app.showsOutline)
+        window.contentViewController = split
+        window.contentMinSize = NSSize(width: 360, height: 240)
+        window.setContentSize(NSSize(width: 960, height: 1000))
+
+        if place == nil { showInStack(welcome()) }
+    }
+
+    private func makeOutline() -> NSSplitViewItem {
+        let outline = OutlineController()
+        outline.headings = headings
+        outline.onSelect = { [weak self] heading in self?.jump(to: heading.anchor) }
+        self.outline = outline
+        let item = NSSplitViewItem(sidebarWithViewController: outline)
+        item.minimumThickness = 160
+        item.maximumThickness = 400
+        split.insertSplitViewItem(item, at: 0)
+        return item
+    }
+
+    private func makeFindBar() -> FindBar {
+        let bar = FindBar()
+        bar.onFind = { [weak self] text, backwards in self?.find(text, backwards: backwards) }
+        bar.onClose = { [weak self] in self?.focusPage() }
+        stack.insertView(bar, at: 0, in: .top)
+        bar.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
+        return bar
+    }
+
+    private func showTitle() {
+        window.title = place?.url.lastPathComponent ?? "Markus"
+        window.representedURL = place?.url
+        window.tab.toolTip = place?.url.path
+    }
+
+    private func welcome() -> NSView {
+        let label = NSTextField(labelWithString: "Drop a Markdown file here, or press ⌘O")
+        label.textColor = .secondaryLabelColor
+        label.font = .systemFont(ofSize: 15)
+        let box = NSView()
+        label.translatesAutoresizingMaskIntoConstraints = false
+        box.addSubview(label)
+        NSLayoutConstraint.activate([
+            label.centerXAnchor.constraint(equalTo: box.centerXAnchor),
+            label.centerYAnchor.constraint(equalTo: box.centerYAnchor),
+        ])
+        return box
+    }
+
+    private func showInStack(_ view: NSView) {
+        stack.addView(view, in: .top)
+        view.setContentHuggingPriority(.init(1), for: .vertical)
+        view.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
+    }
+
+    // MARK: Loading
+
+    /// Starts the web view. Restored tabs wait for this until they are first shown.
+    private func activate() {
+        guard page == nil, place != nil else { return }
+        let page = Page.take(css: app.settings.themeCSS)
+        self.page = page
+        page.onEvent = { [weak self] event in self?.handle(event) }
+        showInStack(page.webView)
+        settingsChanged()
+        focusPage()
+        startDocument()
+    }
+
+    private func startDocument() {
+        guard let place else { return }
+        shownData = nil
+        watcher = FileWatcher(place.url) { [weak self] in self?.load() }
+        load()
+    }
+
+    private func load() {
+        guard let url = place?.url, let page else { return }
+        loading?.cancel()
+        loading = Task {
+            let result = await Self.read(url, unless: shownData)
+            guard !Task.isCancelled else { return }
+            switch result {
+            case .failure(let error):
+                // The last content stays on screen, and the watcher notices if the file returns.
+                let isMissing = (error as? CocoaError)?.code == .fileReadNoSuchFile
+                fileProblem = isMissing ? "File missing: \(url.path)" : error.localizedDescription
+                refreshBanner()
+                if shownData == nil {
+                    headings = await page.render("", base: url, remoteImages: remoteImages, isNew: true)
+                }
+            case .success(let content):
+                fileProblem = nil
+                refreshBanner()
+                guard let content else { return }
+                let isFirst = shownData == nil
+                shownData = content.data
+                let headings = await page.render(
+                    content.html, base: url, remoteImages: remoteImages, isNew: isFirst)
+                guard !Task.isCancelled else { return }
+                self.headings = headings
+                if let anchor {
+                    self.anchor = nil
+                    await scroll(toAnchor: anchor)
+                } else if isFirst, let scroll = place?.scroll, scroll > 0 {
+                    await page.scroll(to: scroll)
+                }
+                if let onPaint {
+                    await page.painted()
+                    onPaint()
+                }
+            }
+        }
+    }
+
+    /// Returns nil when the file has the content that is already on screen.
+    @concurrent
+    private nonisolated static func read(
+        _ url: URL, unless shown: Data?
+    ) async -> Result<(data: Data, html: String)?, any Error> {
+        Result {
+            let data = try Data(contentsOf: url)
+            return data == shown ? nil : (data, Renderer.html(for: data, at: url))
+        }
+    }
+
+    func settingsChanged() {
+        refreshBanner()
+        let config = app.settings.config
+        guard let page else {
+            remoteImages = config.remoteImages
+            return
+        }
+        page.webView.pageZoom = config.zoom
+        Task { await page.setTheme(app.settings.themeCSS) }
+        if remoteImages != config.remoteImages {
+            remoteImages = config.remoteImages
+            shownData = nil
+            load()
+        }
+    }
+
+    private func refreshBanner() {
+        banner.lasting = fileProblem ?? app.settings.problem
+    }
+
+    // MARK: Page events
+
+    private func handle(_ event: PageEvent) {
+        switch event {
+        case .link(let url, let background):
+            follow(url, background: background)
+        case .anchor(let anchor):
+            jump(to: anchor)
+        case .hover(let href):
+            destination.stringValue = href.hasPrefix("file:") ? URL(string: href)?.path ?? href : href
+            destination.isHidden = href.isEmpty
+        case .scroll(let y):
+            // A late event from the previous document says nothing about this one.
+            guard shownData != nil else { return }
+            place?.scroll = y
+            app.saveSessionSoon()
+        case .copy(let text):
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(text, forType: .string)
+        case .crashed:
+            shownData = nil
+            settingsChanged()
+            load()
+        }
+    }
+
+    private func follow(_ url: URL, background: Bool) {
+        switch LinkAction(url) {
+        case .browse(let url), .openDefaultApp(let url): NSWorkspace.shared.open(url)
+        case .openDocument(let file, let anchor):
+            if background {
+                app.open(file, anchor: anchor, background: true, from: self)
+            } else {
+                visit(file, anchor: anchor)
+            }
+        case .reveal(let file): NSWorkspace.shared.activateFileViewerSelecting([file])
+        case .missing(let name): banner.flash("File not found: \(name)")
+        case .blocked(let scheme): banner.flash("Markus does not open “\(scheme)” links")
+        }
+    }
+
+    // MARK: History
+
+    var canGoBack: Bool { !backward.isEmpty }
+    var canGoForward: Bool { !forward.isEmpty }
+
+    /// Follows a link to another document in this tab.
+    private func visit(_ url: URL, anchor: String?) {
+        if url == place?.url {
+            if let anchor { jump(to: anchor) }
+            return
+        }
+        remember()
+        self.anchor = anchor
+        show(Place(url: url))
+        NSDocumentController.shared.noteNewRecentDocumentURL(url)
+    }
+
+    /// Moves to a heading in this document.
+    func jump(to anchor: String) {
+        guard shownData != nil else {
+            self.anchor = anchor
+            return
+        }
+        Task {
+            let start = place
+            if await scroll(toAnchor: anchor), let start { remember(start) }
+        }
+    }
+
+    @discardableResult
+    private func scroll(toAnchor anchor: String) async -> Bool {
+        let found = await page?.scroll(toAnchor: anchor) ?? false
+        if !found { banner.flash("No heading named “\(anchor)”") }
+        return found
+    }
+
+    private func remember(_ start: Place? = nil) {
+        if let start = start ?? place { backward.append(start) }
+        forward = []
+    }
+
+    func goBack() { step(from: \.backward, to: \.forward) }
+    func goForward() { step(from: \.forward, to: \.backward) }
+
+    private func step(
+        from source: ReferenceWritableKeyPath<Tab, [Place]>, to other: ReferenceWritableKeyPath<Tab, [Place]>
+    ) {
+        guard let place, let next = self[keyPath: source].popLast() else { return }
+        self[keyPath: other].append(place)
+        anchor = nil
+        show(next)
+    }
+
+    private func show(_ next: Place) {
+        let isSameDocument = next.url == place?.url && shownData != nil
+        place = next
+        if isSameDocument {
+            Task { await page?.scroll(to: next.scroll) }
+        } else {
+            destination.isHidden = true
+            showTitle()
+            startDocument()
+        }
+        app.saveSessionSoon()
+    }
+
+    // MARK: Commands
+
+    func showFind() {
+        if page != nil { findBar.show() }
+    }
+
+    func findNext(backwards: Bool) {
+        findBar.field.stringValue.isEmpty ? showFind() : find(findBar.field.stringValue, backwards: backwards)
+    }
+
+    private func find(_ text: String, backwards: Bool) {
+        guard let page, !text.isEmpty else { return findBar.report(found: true) }
+        let configuration = WKFindConfiguration()
+        configuration.backwards = backwards
+        page.webView.find(text, configuration: configuration) { [weak self] result in
+            self?.findBar.report(found: result.matchFound)
+        }
+    }
+
+    func setOutline(visible: Bool) {
+        // Split items are created only once the outline has been shown.
+        if visible || outline != nil { outlineItem.isCollapsed = !visible }
+    }
+
+    private func focusPage() {
+        if let page { window.makeFirstResponder(page.webView) }
+    }
+
+    // MARK: Window
+
+    func windowDidBecomeKey(_ notification: Notification) {
+        activate()
+        app.saveSessionSoon()
+    }
+
+    func windowDidChangeOcclusionState(_ notification: Notification) {
+        if window.occlusionState.contains(.visible) { activate() }
+    }
+
+    func windowDidResize(_ notification: Notification) { app.saveSessionSoon() }
+    func windowDidMove(_ notification: Notification) { app.saveSessionSoon() }
+
+    func windowWillClose(_ notification: Notification) {
+        loading?.cancel()
+        watcher = nil
+        app.closed(self)
+    }
+}

@@ -1,0 +1,99 @@
+import Foundation
+import TOMLDecoder
+
+public enum Appearance: String, Codable, CaseIterable, Sendable {
+    case system, light, dark
+}
+
+/// The user's settings. Markus reads this file and never changes it.
+public struct Config: Equatable, Sendable {
+    public var theme = "writer"
+    public var appearance = Appearance.system
+    public var zoom = 1.0
+    public var editor = "default"
+    public var remoteImages = true
+
+    public static let zoomRange = 0.5...3.0
+
+    public init() {}
+
+    public struct Invalid: Error, CustomStringConvertible {
+        public let description: String
+    }
+
+    private struct File: Decodable {
+        var theme: String?
+        var appearance: String?
+        var zoom: Double?
+        var editor: String?
+        var remote_images: Bool?
+    }
+
+    public init(toml: String) throws {
+        let file: File
+        do {
+            file = try TOMLDecoder().decode(File.self, from: toml)
+        } catch let DecodingError.typeMismatch(_, context) {
+            let key = context.codingPath.map(\.stringValue).joined(separator: ".")
+            throw Invalid(description: "\(key) has the wrong type of value")
+        } catch {
+            throw Invalid(description: "\(error)")
+        }
+        if let name = file.theme {
+            guard Theme.isValidName(name) else { throw Invalid(description: "theme must be a name, not a path") }
+            theme = name
+        }
+        if let value = file.appearance {
+            guard let parsed = Appearance(rawValue: value) else {
+                throw Invalid(description: "appearance must be \"system\", \"light\" or \"dark\"")
+            }
+            appearance = parsed
+        }
+        if let value = file.zoom {
+            guard Self.zoomRange.contains(value) else {
+                throw Invalid(description: "zoom must be from 0.5 to 3.0")
+            }
+            zoom = value
+        }
+        editor = file.editor ?? editor
+        remoteImages = file.remote_images ?? remoteImages
+    }
+
+    /// Written only when the user opens settings and has no file yet.
+    public static let template = """
+        # Markus settings. Saved changes apply immediately.
+        # Markus never edits this file. Menu choices last until you quit.
+
+        # "writer", or the name of a file in themes/ without ".css"
+        theme = "writer"
+
+        # "system", "light" or "dark"
+        appearance = "system"
+
+        # Text size, from 0.5 to 3.0
+        zoom = 1.0
+
+        # App that "Open in Editor" uses, such as "VimR".
+        # "default" uses your default app for plain text.
+        editor = "default"
+
+        # Load images from the web. Their servers can see when you open a document.
+        remote_images = true
+
+        """
+}
+
+public enum Theme {
+    public static func isValidName(_ name: String) -> Bool {
+        !name.isEmpty && !name.hasPrefix(".") && !name.contains("/")
+    }
+
+    /// Names of the `.css` files in a folder, sorted.
+    public static func names(in folder: URL) -> [String] {
+        let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+        return files.filter { $0.pathExtension == "css" }
+            .map { $0.deletingPathExtension().lastPathComponent }
+            .filter(isValidName)
+            .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+    }
+}

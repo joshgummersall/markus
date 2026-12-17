@@ -1,0 +1,160 @@
+import Foundation
+import Testing
+import WebKit
+@testable import MarkusCore
+
+/// Runs the app's real page and script in WebKit.
+@MainActor
+final class PageHarness: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
+    let webView: WKWebView
+    private let world = WKContentWorld.world(name: "markus")
+    private var loaded: CheckedContinuation<Void, Never>?
+    private(set) var messages: [[String: Any]] = []
+
+    init(width: Double = 800) async throws {
+        let web = URL(filePath: #filePath).appending(path: "../../../Resources/web").standardizedFileURL
+        let configuration = WKWebViewConfiguration()
+        configuration.defaultWebpagePreferences.allowsContentJavaScript = false
+        for name in ["highlight.js", "page.js"] {
+            configuration.userContentController.addUserScript(WKUserScript(
+                source: try String(contentsOf: web.appending(path: name), encoding: .utf8),
+                injectionTime: .atDocumentEnd, forMainFrameOnly: true, in: world))
+        }
+        webView = WKWebView(frame: NSRect(x: 0, y: 0, width: width, height: 600), configuration: configuration)
+        super.init()
+        configuration.userContentController.add(self, contentWorld: world, name: "markus")
+        webView.navigationDelegate = self
+        let shell = try String(contentsOf: web.appending(path: "page.html"), encoding: .utf8)
+        await withCheckedContinuation {
+            loaded = $0
+            webView.loadHTMLString(shell, baseURL: nil)
+        }
+    }
+
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        loaded?.resume()
+        loaded = nil
+    }
+
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        messages.append(message.body as? [String: Any] ?? [:])
+    }
+
+    @discardableResult
+    func run(_ script: String, _ arguments: [String: Any] = [:]) async throws -> Any? {
+        try await webView.callAsyncJavaScript(script, arguments: arguments, contentWorld: world)
+    }
+
+    @discardableResult
+    func render(_ markdown: String, remoteImages: Bool = true, isNew: Bool = false) async throws -> [[String: Any]] {
+        try await run(
+            "return markus.render(html, { base: 'file:///docs/guide/a.md', remoteImages, isNew })",
+            ["html": Renderer.markdown(markdown), "remoteImages": remoteImages, "isNew": isNew]) as? [[String: Any]] ?? []
+    }
+
+    func content() async throws -> String {
+        try await run("return document.querySelector('article').innerHTML") as? String ?? ""
+    }
+}
+
+@MainActor @Suite(.serialized) struct PageTests {
+    @Test func removesAnythingThatCouldRunOrPhish() async throws {
+        let page = try await PageHarness()
+        try await page.render("""
+            <script>document.body.id = "ran"</script>
+            <img src="x.png" onerror="document.body.id = 'ran'">
+            <iframe src="https://example.com"></iframe>
+            <form action="https://example.com"><input type="password"><button>Send</button>kept</form>
+            <svg><a xlink:href="javascript:1"><text>drawn</text></a></svg>
+            <p style="position:fixed">styled</p>
+
+            [bad](javascript:alert(1)) <a href="JaVaScRiPt:alert(1)">bad</a> <a href="data:text/html,x">bad</a>
+            """)
+        let html = try await page.content()
+        for text in ["<script", "onerror", "iframe", "<form", "password", "<button", "<svg", "style=", "javascript", "data:"] {
+            #expect(!html.localizedCaseInsensitiveContains(text), "\(text) survived")
+        }
+        #expect(html.contains("kept"))
+        #expect(try await page.run("return document.body.id") as? String == "")
+    }
+
+    @Test func keepsSafeHTML() async throws {
+        let page = try await PageHarness()
+        try await page.render("<details open><summary>S</summary>\n\nText <kbd>K</kbd> H<sub>2</sub>O\n\n</details>\n\n<p align=\"center\">mid</p>")
+        let html = try await page.content()
+        for text in ["<details open", "<summary>", "<kbd>", "<sub>", "align=\"center\""] {
+            #expect(html.contains(text), "\(text) was lost")
+        }
+    }
+
+    @Test func resolvesImagesAndLinks() async throws {
+        let page = try await PageHarness()
+        try await page.render("![a](../img/a%20b.png) ![r](https://e.com/r.png) [other](b.md#part)")
+        var html = try await page.content()
+        #expect(html.contains("markus-file://local/docs/img/a%20b.png"))
+        #expect(html.contains("src=\"https://e.com/r.png\""))
+        #expect(html.contains("href=\"file:///docs/guide/b.md#part\""))
+
+        try await page.render("![r](https://e.com/r.png) <img srcset=\"https://e.com/1.png 1x, l.png 2x\">", remoteImages: false)
+        html = try await page.content()
+        #expect(!html.contains("e.com"))
+        #expect(html.contains("markus-file://local/docs/guide/l.png 2x"))
+    }
+
+    @Test func reportsHeadingsWithGitHubAnchors() async throws {
+        let page = try await PageHarness()
+        let headings = try await page.render("# Hello, World!\n## Setup\n## Setup\n### `code` & más")
+        #expect(headings.map { $0["anchor"] as? String } == ["hello-world", "setup", "setup-1", "code--más"])
+        #expect(headings.map { $0["level"] as? Int } == [1, 2, 2, 3])
+    }
+
+    @Test func highlightsCode() async throws {
+        let page = try await PageHarness()
+        try await page.render("```swift\nlet x = 1\n```\n\n```nope\n<b>\n```")
+        for _ in 0..<100 where try await !page.content().contains("hljs-keyword") {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        let html = try await page.content()
+        #expect(html.contains("hljs-keyword"))
+        #expect(html.contains("&lt;b&gt;"))
+    }
+
+    @Test func updatesOnlyChangedBlocksAndKeepsThePlace() async throws {
+        let page = try await PageHarness()
+        let paragraphs = (0..<200).map { "Paragraph \($0)" }
+        try await page.render(paragraphs.joined(separator: "\n\n"))
+        try await page.run("""
+            window.kept = document.querySelectorAll("p")[100];
+            window.scrollTo(0, kept.getBoundingClientRect().top - 50);
+            """)
+        let edited = ["New first", "New second"] + paragraphs.dropLast() + ["Changed last"]
+        try await page.render(edited.joined(separator: "\n\n"))
+        #expect(try await page.run("return kept.isConnected") as? Bool == true)
+        let top = try await page.run("return kept.getBoundingClientRect().top") as? Double
+        #expect(abs((top ?? 0) - 50) < 2)
+        #expect(try await page.run("return [...document.querySelectorAll('p')].map((p) => p.textContent)") as? [String] == edited)
+    }
+
+    @Test func matchesAFullRenderAfterAnyEdit() async throws {
+        let page = try await PageHarness()
+        for text in ["a\n\nb\n\nc", "a\n\nc", "a\n\na\n\nc", "", "# x\n\n```\ncode\n```\n\nb", "b", "b\n\nb\n\nb"] {
+            try await page.render(text)
+            let clean = try await PageHarness()
+            try await clean.render(text)
+            #expect(try await page.content() == clean.content())
+        }
+    }
+
+    @Test func reportsClicksAndScrollsToHeadings() async throws {
+        let page = try await PageHarness()
+        try await page.render("[web](https://e.com) [in](#far) [none](#gone)\n\n" + String(repeating: "x\n\n", count: 200) + "# Far\n\n" + String(repeating: "x\n\n", count: 200))
+        try await page.run("for (const a of document.querySelectorAll('a')) a.click()")
+        #expect(try await page.run("return markus.scrollToAnchor('gone')") as? Bool == false)
+        #expect(try await page.run("return markus.scrollToAnchor('far')") as? Bool == true)
+        #expect(try await page.run("return window.scrollY") as? Double ?? 0 > 1000)
+        try await page.render("# New", isNew: true)
+        #expect(try await page.run("return window.scrollY") as? Double == 0)
+        #expect(page.messages.contains { $0["type"] as? String == "link" && $0["href"] as? String == "https://e.com/" })
+        #expect(page.messages.contains { $0["type"] as? String == "anchor" && $0["anchor"] as? String == "far" })
+    }
+}

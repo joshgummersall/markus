@@ -1,0 +1,221 @@
+import Foundation
+import Testing
+@testable import MarkusCore
+
+/// A new folder that is removed when the test ends.
+final class TemporaryFolder {
+    let url = URL.temporaryDirectory.appending(path: "markus-\(UUID().uuidString)").resolvingSymlinksInPath()
+
+    init() throws { try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true) }
+    deinit { try? FileManager.default.removeItem(at: url) }
+
+    @discardableResult
+    func write(_ name: String, _ text: String = "x") throws -> URL {
+        let file = url.appending(path: name)
+        try text.write(to: file, atomically: false, encoding: .utf8)
+        return file
+    }
+}
+
+@Suite struct RendererTests {
+    @Test func rendersGitHubMarkdown() {
+        let html = Renderer.markdown("""
+            | A | B |
+            |---|--:|
+            | 1 | 2 |
+
+            - [x] done
+            - [ ] todo
+
+            ~~old~~ https://example.com note[^1]
+
+            [^1]: The footnote.
+            """)
+        #expect(html.contains("<table>"))
+        #expect(html.contains("align=\"right\""))
+        #expect(html.contains("type=\"checkbox\" checked"))
+        #expect(html.contains("<del>old</del>"))
+        #expect(html.contains("<a href=\"https://example.com\">"))
+        #expect(html.contains("class=\"footnotes\""))
+    }
+
+    @Test(arguments: ["---\ntitle: Hi\ntags: [a]\n---\n# Body", "---\r\ntitle: Hi\r\n---\r\n# Body", "\u{FEFF}---\na: b\n...\n# Body"])
+    func hidesFrontMatter(_ text: String) {
+        #expect(Renderer.withoutFrontMatter(text) == "# Body")
+    }
+
+    @Test(arguments: ["---\nJust a sentence.\n\n---\nMore", "---\ntitle: never closed\n", "# Body\n---\na: b\n---\n"])
+    func keepsTextThatIsNotFrontMatter(_ text: String) {
+        #expect(Renderer.withoutFrontMatter(text) == text)
+    }
+
+    @Test func showsTextFilesLiterally() {
+        let html = Renderer.html(for: Data("# <b>&".utf8), at: URL(filePath: "/a.txt"))
+        #expect(html == "<pre class=\"plain\">\n# &lt;b&gt;&amp;</pre>")
+    }
+}
+
+@Suite struct ConfigTests {
+    @Test func readsEverySetting() throws {
+        let config = try Config(toml: """
+            # comment
+            theme = "serif"
+            appearance = "dark"
+            zoom = 1.5
+            editor = "VimR"
+            remote_images = false
+            unknown = [1, 2]
+            """)
+        #expect(config.theme == "serif")
+        #expect(config.appearance == .dark)
+        #expect(config.zoom == 1.5)
+        #expect(config.editor == "VimR")
+        #expect(config.remoteImages == false)
+    }
+
+    @Test func templateMatchesDefaults() throws {
+        #expect(try Config(toml: Config.template) == Config())
+        #expect(try Config(toml: "") == Config())
+    }
+
+    @Test func acceptsWholeNumberZoom() throws {
+        #expect(try Config(toml: "zoom = 2").zoom == 2)
+    }
+
+    @Test(arguments: [
+        "theme = ", "theme = 3", "theme = \"../x\"", "appearance = \"blue\"", "zoom = 9", "remote_images = \"no\"",
+    ])
+    func rejectsBadValues(_ toml: String) {
+        #expect(throws: Config.Invalid.self) { try Config(toml: toml) }
+    }
+}
+
+@Suite struct LinkTests {
+    let folder: TemporaryFolder
+    init() throws { folder = try TemporaryFolder() }
+
+    @Test(arguments: ["https://a.com", "http://a.com", "mailto:a@b.c"])
+    func opensWebLinksInTheBrowser(_ text: String) {
+        let url = URL(string: text)!
+        #expect(LinkAction(url) == .browse(url))
+    }
+
+    @Test(arguments: ["javascript:alert(1)", "ssh://host", "x-apple.systempreferences:", "file://server/share/a.md"])
+    func blocksOtherSchemes(_ text: String) {
+        guard case .blocked = LinkAction(URL(string: text)!) else {
+            Issue.record("\(text) was not blocked")
+            return
+        }
+    }
+
+    @Test func opensDocumentsInMarkus() throws {
+        let file = try folder.write("a file.md")
+        #expect(LinkAction(URL(string: file.absoluteString + "#the-part")!) == .openDocument(file, anchor: "the-part"))
+        let text = try folder.write("a.txt")
+        #expect(LinkAction(text) == .openDocument(text, anchor: nil))
+    }
+
+    @Test func opensSafeFilesInTheirDefaultApp() throws {
+        for name in ["a.pdf", "a.png", "a.csv", "a.swift"] {
+            let file = try folder.write(name)
+            #expect(LinkAction(file) == .openDefaultApp(file), "\(name)")
+        }
+    }
+
+    @Test func revealsAnythingThatCouldRun() throws {
+        for name in ["a.command", "a.sh", "a.py", "a.terminal", "a.webloc", "a.fileloc", "a.pkg", "a.unknown"] {
+            let file = try folder.write(name)
+            #expect(LinkAction(file) == .reveal(file), "\(name)")
+        }
+        let program = try folder.write("notes.csv")
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: program.path)
+        #expect(LinkAction(program) == .reveal(program))
+
+        // A harmless name must not hide what a link points to.
+        let disguise = folder.url.appending(path: "a-disguise.pdf")
+        try FileManager.default.createSymbolicLink(
+            at: disguise, withDestinationURL: folder.url.appending(path: "a.command"))
+        #expect(LinkAction(disguise) == .reveal(disguise))
+        guard case .reveal = LinkAction(folder.url) else {
+            Issue.record("A folder was not revealed")
+            return
+        }
+    }
+
+    @Test func reportsMissingFiles() {
+        #expect(LinkAction(folder.url.appending(path: "gone.md")) == .missing("gone.md"))
+    }
+}
+
+@Suite struct SessionTests {
+    @Test func survivesSavingAndLoading() throws {
+        let folder = try TemporaryFolder()
+        let file = folder.url.appending(path: "new/session.json")
+        let session = Session(windows: [.init(frame: "0 0 1 1", selected: 0, tabs: [.init(path: "/a.md", scroll: 12)])])
+        try session.save(to: file)
+        #expect(Session.load(from: file) == session)
+    }
+
+    @Test func treatsDamageAsEmpty() throws {
+        let folder = try TemporaryFolder()
+        #expect(Session.load(from: try folder.write("session.json", "{")) == Session())
+    }
+}
+
+@MainActor @Suite(.serialized) struct FileWatcherTests {
+    let folder: TemporaryFolder
+    init() throws { folder = try TemporaryFolder() }
+
+    /// Runs the change and reports whether the watcher noticed it.
+    private func notices(_ url: URL, _ changes: [() throws -> Void]) async throws {
+        var count = 0
+        let watcher = FileWatcher(url) { count += 1 }
+        for (index, change) in changes.enumerated() {
+            let before = count
+            try change()
+            for _ in 0..<200 where count == before { try await Task.sleep(for: .milliseconds(10)) }
+            #expect(count > before, "Change \(index) was missed")
+            try await Task.sleep(for: .milliseconds(60))
+        }
+        withExtendedLifetime(watcher) {}
+    }
+
+    @Test func noticesWritesAndReplacement() async throws {
+        let file = try folder.write("a.md")
+        try await notices(file, [
+            { try "two".write(to: file, atomically: false, encoding: .utf8) },
+            { try "three".write(to: file, atomically: true, encoding: .utf8) },
+            { try "four".write(to: file, atomically: false, encoding: .utf8) },
+        ])
+    }
+
+    @Test func noticesDeletionAndReturn() async throws {
+        let file = try folder.write("a.md")
+        try await notices(file, [
+            { try FileManager.default.removeItem(at: file) },
+            { try "back".write(to: file, atomically: false, encoding: .utf8) },
+            { try "again".write(to: file, atomically: false, encoding: .utf8) },
+        ])
+    }
+
+    @Test func noticesAFileWhoseFolderDoesNotExistYet() async throws {
+        let file = folder.url.appending(path: "x/y/a.toml")
+        try await notices(file, [
+            { try FileManager.default.createDirectory(
+                at: file.deletingLastPathComponent(), withIntermediateDirectories: true) },
+            { try "here".write(to: file, atomically: false, encoding: .utf8) },
+        ])
+    }
+
+    @Test func followsSymbolicLinks() async throws {
+        let target = try folder.write("target.md")
+        let links = folder.url.appending(path: "links")
+        try FileManager.default.createDirectory(at: links, withIntermediateDirectories: true)
+        let link = links.appending(path: "a.md")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: target)
+        try await notices(link, [
+            { try "two".write(to: target, atomically: true, encoding: .utf8) },
+            { try "three".write(to: target, atomically: false, encoding: .utf8) },
+        ])
+    }
+}

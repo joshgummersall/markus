@@ -1,0 +1,14 @@
+#!/bin/sh
+# Builds dist/Markus.app. Needs only the Xcode Command Line Tools.
+set -eu
+cd "$(dirname "$0")/.."
+
+swift build -c release --product Markus
+app=dist/Markus.app
+rm -rf "$app"
+mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
+cp "$(swift build -c release --show-bin-path)/Markus" "$app/Contents/MacOS/"
+cp -R Resources/web Resources/themes Resources/bin Resources/Markus.icns "$app/Contents/Resources/"
+sed "s/VERSION/$(cat VERSION)/" Resources/Info.plist > "$app/Contents/Info.plist"
+codesign --force --sign - "$app"
+echo "Built $app"

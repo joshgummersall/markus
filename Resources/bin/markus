@@ -1,0 +1,22 @@
+#!/bin/sh
+# Opens files in Markus. With no arguments, opens the app.
+case "$1" in
+  -h|--help) echo "Usage: markus [FILE...]"; exit 0 ;;
+esac
+status=0
+found=0
+for file in "$@"; do
+  shift
+  if [ -f "$file" ]; then
+    case "$file" in /*) ;; *) file="$PWD/$file" ;; esac
+    set -- "$@" "$file"
+    found=1
+  else
+    echo "markus: no such file: $file" >&2
+    status=1
+  fi
+done
+if [ "$status" = 0 ] || [ "$found" = 1 ]; then
+  open -b com.joshgummersall.markus "$@" || status=$?
+fi
+exit "$status"

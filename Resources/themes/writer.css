@@ -1,0 +1,76 @@
+/* Inspired by the iA Writer editor: one calm typeface, one size, wide leading, hanging heading marks.
+   Best with iA's own free fonts: brew install --cask font-ia-writer-quattro font-ia-writer-mono */
+:root {
+  --font-body: "iA Writer Quattro V", "iA Writer Quattro S", "iA Writer Duo S", "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  --font-heading: var(--font-body);
+  --font-mono: "iA Writer Mono V", "iA Writer Mono S", "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  --font-size: 17px;
+  --line-height: 1.7;
+  --content-width: calc(66ch + 128px);
+
+  --bg: #f7f7f7;
+  --fg: #1f1f1f;
+  --muted: #6c6c6c;
+  --link: #1f1f1f;
+  --border: #dcdcdc;
+  --code-bg: #eeeeee;
+  --selection: #b9e5f8;
+  --accent: #14b1e7;
+
+  --hl-comment: #6c6c6c;
+  --hl-keyword: #1f1f1f;
+  --hl-string: #1a6a86;
+  --hl-number: #a04a12;
+  --hl-function: #1f1f1f;
+  --hl-type: #1a6a86;
+  --hl-variable: #4a4a4a;
+  --hl-addition: #1a6b35;
+  --hl-deletion: #a52222;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1a1a1a;
+    --fg: #d2d2d2;
+    --muted: #919191;
+    --link: #d2d2d2;
+    --border: #363636;
+    --code-bg: #242424;
+    --selection: #17506a;
+    --accent: #14b1e7;
+
+    --hl-comment: #919191;
+    --hl-keyword: #f0f0f0;
+    --hl-string: #7cc6e0;
+    --hl-number: #e3a57a;
+    --hl-function: #f0f0f0;
+    --hl-type: #7cc6e0;
+    --hl-variable: #b8b8b8;
+    --hl-addition: #7fd097;
+    --hl-deletion: #f09090;
+  }
+}
+
+article { padding: 56px 64px 40vh; }
+h1, h2, h3, h4, h5, h6 { position: relative; font-size: 1em; line-height: inherit; color: var(--fg); margin: 2.2em 0 .8em; }
+h1 { font-size: 1.3em; line-height: 1.4; }
+
+/* The marks hang in the margin, so headings stay aligned with the text. */
+:is(h1, h2, h3, h4, h5, h6)::before { position: absolute; right: 100%; margin-right: .5em; font-weight: 400; color: var(--muted); opacity: .7; }
+h1::before { content: "#"; }
+h2::before { content: "##"; }
+h3::before { content: "###"; }
+h4::before { content: "####"; }
+h5::before { content: "#####"; letter-spacing: -.15em; }
+h6::before { content: "######"; letter-spacing: -.25em; }
+
+article a { text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 1.5px; text-underline-offset: 4px; }
+article a:hover { color: var(--accent); }
+article sup a { text-decoration: none; color: var(--muted); }
+::marker { color: var(--muted); }
+blockquote { color: inherit; border-left: 2px solid var(--accent); }
+code, kbd, samp, pre, tt { font-size: .92em; }
+pre { border-radius: 4px; }
+th, td { border-width: 0 0 1px; }
+hr { width: 5em; margin: 3em auto; }
+.hljs-keyword, .hljs-title { font-weight: 600; }

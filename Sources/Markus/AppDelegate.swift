@@ -1,0 +1,314 @@
+import AppKit
+import MarkusCore
+import UniformTypeIdentifiers
+
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
+    static let markdownTypes = [UTType(importedAs: "net.daringfireball.markdown")]
+
+    let settings = Settings()
+    private var tabs: [Tab] = []
+    private var closedTabs: [Session.Tab] = []
+    private var openAtLaunch: [URL] = []
+    private var hasLaunched = false
+    private var isQuitting = false
+    private var saving: Task<Void, Never>?
+
+    private static let outlineKey = "showsOutline"
+    private static let frameName = "document"
+    private(set) var showsOutline = UserDefaults.standard.bool(forKey: outlineKey)
+
+    // MARK: Launch and quit
+
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        Page.prepareSpare(css: settings.themeCSS)
+        applyAppearance()
+        watchMouseButtons()
+        NSApp.mainMenu = makeMenu()
+        settings.onChange = { [weak self] in
+            self?.applyAppearance()
+            self?.tabs.forEach { $0.settingsChanged() }
+        }
+    }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        hasLaunched = true
+        restore(Session.load(from: Paths.session))
+        open(openAtLaunch)
+        if tabs.isEmpty { show(Tab(app: self, place: nil)) }
+        for group in windowGroups() { group.selected.makeKeyAndOrderFront(nil) }
+        NSApp.activate()
+        Benchmark.startIfRequested(app: self)
+    }
+
+    /// macOS sends files before launch finishes when it starts the app to open them.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        if hasLaunched {
+            open(urls)
+        } else {
+            openAtLaunch += urls
+        }
+    }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        if !hasVisibleWindows, tabs.isEmpty { show(Tab(app: self, place: nil)) }
+        return true
+    }
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        saveSession()
+        isQuitting = true
+        return .terminateNow
+    }
+
+    private func applyAppearance() {
+        NSApp.appearance = switch settings.config.appearance {
+        case .system: nil
+        case .light: NSAppearance(named: .aqua)
+        case .dark: NSAppearance(named: .darkAqua)
+        }
+    }
+
+    // MARK: Tabs
+
+    private var currentTab: Tab? {
+        let window = NSApp.keyWindow ?? NSApp.mainWindow
+        return tabs.first { $0.window === window }
+            ?? NSApp.orderedWindows.lazy.compactMap { window in self.tabs.first { $0.window === window } }.first
+            ?? tabs.last
+    }
+
+    func open(_ urls: [URL]) {
+        for url in urls where url.isFileURL && !url.hasDirectoryPath { open(url) }
+    }
+
+    @discardableResult
+    func open(
+        _ url: URL, anchor: String? = nil, scroll: Double = 0, background: Bool = false, from source: Tab? = nil
+    ) -> Tab {
+        let target = url.resolvingSymlinksInPath()
+        if let tab = tabs.first(where: { $0.place?.url.resolvingSymlinksInPath() == target }) {
+            if let anchor { tab.jump(to: anchor) }
+            if !background { select(tab) }
+            return tab
+        }
+        let tab = Tab(app: self, place: Place(url: url.standardizedFileURL, scroll: scroll), anchor: anchor)
+        NSDocumentController.shared.noteNewRecentDocumentURL(url)
+        show(tab, beside: source ?? currentTab, background: background)
+        return tab
+    }
+
+    private func show(_ tab: Tab, beside neighbor: Tab? = nil, background: Bool = false) {
+        tabs.append(tab)
+        if let neighbor {
+            neighbor.window.addTabbedWindow(tab.window, ordered: .above)
+            if neighbor.place == nil { neighbor.window.close() }
+        } else if !tab.window.setFrameUsingName(Self.frameName) {
+            tab.window.center()
+        }
+        if !background { select(tab) }
+        saveSessionSoon()
+    }
+
+    private func select(_ tab: Tab) {
+        tab.window.tabGroup?.selectedWindow = tab.window
+        // At launch, windows appear together once every tab is in place.
+        if NSApp.isRunning, hasLaunched { tab.window.makeKeyAndOrderFront(nil) }
+    }
+
+    func closed(_ tab: Tab) {
+        guard !isQuitting else { return }
+        if let place = tab.place { closedTabs.append(Session.Tab(path: place.url.path, scroll: place.scroll)) }
+        tab.window.saveFrame(usingName: Self.frameName)
+        // The window is still closing, so release it afterwards.
+        DispatchQueue.main.async {
+            self.tabs.removeAll { $0 === tab }
+            self.saveSessionSoon()
+        }
+    }
+
+    // MARK: Session
+
+    private func windowGroups() -> [(selected: NSWindow, tabs: [Tab])] {
+        var seen: Set<ObjectIdentifier> = []
+        return tabs.compactMap { tab in
+            guard !seen.contains(ObjectIdentifier(tab.window)) else { return nil }
+            let windows = tab.window.tabbedWindows ?? [tab.window]
+            seen.formUnion(windows.map(ObjectIdentifier.init))
+            let members = windows.compactMap { window in tabs.first { $0.window === window } }
+            return (tab.window.tabGroup?.selectedWindow ?? tab.window, members)
+        }
+    }
+
+    func saveSessionSoon() {
+        saving?.cancel()
+        saving = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1))
+            if !Task.isCancelled { self?.saveSession() }
+        }
+    }
+
+    private func saveSession() {
+        guard hasLaunched, !isQuitting else { return }
+        let front = currentTab?.window
+        let groups = windowGroups().sorted { left, _ in !left.tabs.contains { $0.window === front } }
+        let windows = groups.compactMap { group -> Session.Window? in
+            let files = group.tabs.filter { $0.place != nil }
+            guard !files.isEmpty else { return nil }
+            return Session.Window(
+                frame: group.selected.frameDescriptor,
+                selected: files.firstIndex { $0.window === group.selected } ?? 0,
+                tabs: files.compactMap(\.place).map { Session.Tab(path: $0.url.path, scroll: $0.scroll) })
+        }
+        do {
+            try Session(windows: windows).save(to: Paths.session)
+        } catch {
+            NSLog("Could not save the session: \(error)")
+        }
+    }
+
+    private func restore(_ session: Session) {
+        for saved in session.windows {
+            let restored = saved.tabs.map { Tab(app: self, place: Place(url: URL(filePath: $0.path), scroll: $0.scroll)) }
+            guard let first = restored.first else { continue }
+            first.window.setFrame(from: saved.frame)
+            for (previous, tab) in zip(restored, restored.dropFirst()) {
+                previous.window.addTabbedWindow(tab.window, ordered: .above)
+            }
+            tabs += restored
+            if restored.indices.contains(saved.selected) {
+                first.window.tabGroup?.selectedWindow = restored[saved.selected].window
+            }
+        }
+    }
+
+    // MARK: Menu commands
+
+    @objc func openDocument(_ sender: Any?) {
+        let panel = NSOpenPanel()
+        panel.allowsMultipleSelection = true
+        panel.allowedContentTypes = Self.markdownTypes + [.plainText]
+        if panel.runModal() == .OK { open(panel.urls) }
+    }
+
+    @objc func openRecent(_ sender: NSMenuItem) {
+        if let url = sender.representedObject as? URL { open(url) }
+    }
+
+    @objc func reopenClosedTab(_ sender: Any?) {
+        if let tab = closedTabs.popLast() { open(URL(filePath: tab.path), scroll: tab.scroll) }
+    }
+
+    @objc func openInEditor(_ sender: Any?) {
+        if let url = currentTab?.place?.url { edit(url) }
+    }
+
+    @objc func openSettings(_ sender: Any?) {
+        do {
+            if !FileManager.default.fileExists(atPath: Paths.settings.path) {
+                try FileManager.default.createDirectory(at: Paths.userThemes, withIntermediateDirectories: true)
+                try Config.template.write(to: Paths.settings, atomically: true, encoding: .utf8)
+            }
+            edit(Paths.settings)
+        } catch {
+            NSAlert(error: error).runModal()
+        }
+    }
+
+    private func edit(_ url: URL) {
+        guard let editor = editorURL() else {
+            let alert = NSAlert()
+            alert.messageText = "Markus can’t find the editor “\(settings.config.editor)”."
+            alert.informativeText = "Set “editor” in \(Paths.settings.path) to the name of an app."
+            alert.runModal()
+            return
+        }
+        NSWorkspace.shared.open([url], withApplicationAt: editor, configuration: NSWorkspace.OpenConfiguration())
+    }
+
+    private func editorURL() -> URL? {
+        let workspace = NSWorkspace.shared
+        let name = settings.config.editor
+        if name == "default" {
+            let app = workspace.urlForApplication(toOpen: .plainText)
+            return app == Bundle.main.bundleURL
+                ? workspace.urlForApplication(withBundleIdentifier: "com.apple.TextEdit") : app
+        }
+        let folders = ["/Applications", "\(NSHomeDirectory())/Applications", "/System/Applications"]
+        let candidates = name.hasPrefix("/") ? [name] : folders.map { "\($0)/\(name).app" }
+        return candidates.first(where: FileManager.default.fileExists).map { URL(filePath: $0) }
+            ?? workspace.urlForApplication(withBundleIdentifier: name)
+    }
+
+    @objc func showFind(_ sender: Any?) { currentTab?.showFind() }
+    @objc func findNext(_ sender: Any?) { currentTab?.findNext(backwards: false) }
+    @objc func findPrevious(_ sender: Any?) { currentTab?.findNext(backwards: true) }
+    @objc func goBack(_ sender: Any?) { currentTab?.goBack() }
+    @objc func goForward(_ sender: Any?) { currentTab?.goForward() }
+
+    /// Mouse utilities send the back and forward buttons either as they are or as swipes.
+    private func watchMouseButtons() {
+        NSEvent.addLocalMonitorForEvents(matching: [.otherMouseDown, .otherMouseUp, .swipe]) { [weak self] event in
+            let isBack: Bool
+            switch event.type {
+            case .swipe where event.deltaX != 0: isBack = event.deltaX > 0
+            case .otherMouseDown where [3, 4].contains(event.buttonNumber): return nil
+            case .otherMouseUp where [3, 4].contains(event.buttonNumber): isBack = event.buttonNumber == 3
+            default: return event
+            }
+            let tab = self?.tabs.first { $0.window === event.window } ?? self?.currentTab
+            isBack ? tab?.goBack() : tab?.goForward()
+            return nil
+        }
+    }
+
+    @objc func toggleOutline(_ sender: Any?) {
+        showsOutline.toggle()
+        UserDefaults.standard.set(showsOutline, forKey: Self.outlineKey)
+        tabs.forEach { $0.setOutline(visible: showsOutline) }
+    }
+
+    @objc func zoomIn(_ sender: Any?) { zoom(by: 1.1) }
+    @objc func zoomOut(_ sender: Any?) { zoom(by: 1 / 1.1) }
+    @objc func zoomReset(_ sender: Any?) { settings.resetZoom() }
+
+    private func zoom(by factor: Double) {
+        let range = Config.zoomRange
+        settings.override { $0.zoom = min(max($0.zoom * factor, range.lowerBound), range.upperBound) }
+    }
+
+    @objc func chooseTheme(_ sender: NSMenuItem) {
+        settings.override { $0.theme = sender.title }
+    }
+
+    @objc func chooseAppearance(_ sender: NSMenuItem) {
+        guard let value = sender.representedObject as? String, let choice = Appearance(rawValue: value) else { return }
+        settings.override { $0.appearance = choice }
+    }
+
+    @objc func selectTab(_ sender: NSMenuItem) {
+        guard let window = currentTab?.window, let windows = window.tabbedWindows else { return }
+        // ⌘9 selects the last tab, as in Safari.
+        let target = sender.tag == 9 ? windows.last : windows.dropFirst(sender.tag - 1).first
+        target?.makeKeyAndOrderFront(nil)
+    }
+
+    func validateMenuItem(_ item: NSMenuItem) -> Bool {
+        switch item.action {
+        case #selector(reopenClosedTab):
+            return !closedTabs.isEmpty
+        case #selector(openInEditor), #selector(showFind), #selector(findNext), #selector(findPrevious):
+            return currentTab?.place != nil
+        case #selector(goBack):
+            return currentTab?.canGoBack ?? false
+        case #selector(goForward):
+            return currentTab?.canGoForward ?? false
+        case #selector(toggleOutline):
+            item.state = showsOutline ? .on : .off
+        case #selector(chooseAppearance):
+            item.state = item.representedObject as? String == settings.config.appearance.rawValue ? .on : .off
+        default:
+            break
+        }
+        return true
+    }
+}
