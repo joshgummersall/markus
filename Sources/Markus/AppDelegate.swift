@@ -13,9 +13,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private var isQuitting = false
     private var saving: Task<Void, Never>?
 
-    private static let outlineKey = "showsOutline"
     private static let frameName = "document"
-    private(set) var showsOutline = UserDefaults.standard.bool(forKey: outlineKey)
 
     // MARK: Launch and quit
 
@@ -278,9 +276,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     @objc func showKeys(_ sender: Any?) { currentTab?.window.beginSheet(HelpPanel()) }
 
     @objc func toggleOutline(_ sender: Any?) {
-        showsOutline.toggle()
-        UserDefaults.standard.set(showsOutline, forKey: Self.outlineKey)
-        tabs.forEach { $0.setOutline(visible: showsOutline) }
+        settings.override { $0.outline.toggle() }
     }
 
     @objc func zoomIn(_ sender: Any?) { zoom(by: 1.1) }
@@ -332,7 +328,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         case #selector(goForward):
             return currentTab?.canGoForward ?? false
         case #selector(toggleOutline):
-            item.state = showsOutline ? .on : .off
+            item.state = settings.config.outline ? .on : .off
         case #selector(chooseAppearance):
             item.state = item.representedObject as? String == settings.config.appearance.rawValue ? .on : .off
         default:

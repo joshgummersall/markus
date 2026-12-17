@@ -95,7 +95,6 @@ final class Tab: NSObject, NSWindowDelegate {
         let main = NSViewController()
         main.view = content
         split.addSplitViewItem(NSSplitViewItem(viewController: main))
-        setOutline(visible: app.showsOutline)
         window.contentViewController = split
         window.contentMinSize = NSSize(width: 360, height: 240)
         window.setContentSize(NSSize(width: 960, height: 1000))
@@ -224,6 +223,7 @@ final class Tab: NSObject, NSWindowDelegate {
     func settingsChanged() {
         refreshBanner()
         let config = app.settings.config
+        setOutline(visible: config.outline)
         guard let page else {
             remoteImages = config.remoteImages
             return
@@ -457,7 +457,7 @@ final class Tab: NSObject, NSWindowDelegate {
         }
     }
 
-    func setOutline(visible: Bool) {
+    private func setOutline(visible: Bool) {
         // Split items are created only once the outline has been shown.
         if visible || outline != nil { outlineItem.isCollapsed = !visible }
     }

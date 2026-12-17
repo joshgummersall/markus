@@ -35,7 +35,7 @@ Open files from Finder, by dropping them on the window, with ⌘O, or with `mark
 | Reopen a closed tab | ⇧⌘T |
 | Go to a tab | ⌘1 to ⌘9 |
 | Find, next, previous | ⌘F, ⌘G, ⇧⌘G |
-| Show the outline | ⌃⌘S |
+| Show or hide the outline | ⌘B |
 | Open in your editor | ⌘E |
 
 Vim-style keys also work. Press `?` to see them in the app.
@@ -65,6 +65,7 @@ appearance = "system"   # or "light", "dark"
 zoom = 1.0
 editor = "default"      # or an app name, such as "VimR"
 remote_images = true
+outline = false         # true shows the outline at launch
 ```
 
 Markus never edits this file, so it is safe to keep in chezmoi or another dotfile manager. Choices in the View menu last until you quit. Open tabs and other state are in `~/Library/Application Support/Markus`.

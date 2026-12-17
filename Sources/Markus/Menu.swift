@@ -49,7 +49,7 @@ extension AppDelegate: NSMenuDelegate {
             item("Zoom In", #selector(zoomIn), "+"),
             item("Zoom Out", #selector(zoomOut), "-"),
             item("Actual Size", #selector(zoomReset), "0"), .separator(),
-            item("Outline", #selector(toggleOutline), "s", [.command, .control]),
+            item("Outline", #selector(toggleOutline), "b"),
             item("Back", #selector(goBack), "["),
             item("Forward", #selector(goForward), "]"), .separator(),
             item("Enter Full Screen", #selector(NSWindow.toggleFullScreen), "f", [.command, .control]),

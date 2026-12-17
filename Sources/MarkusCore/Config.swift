@@ -12,6 +12,7 @@ public struct Config: Equatable, Sendable {
     public var zoom = 1.0
     public var editor = "default"
     public var remoteImages = true
+    public var outline = false
 
     public static let zoomRange = 0.5...3.0
 
@@ -27,6 +28,7 @@ public struct Config: Equatable, Sendable {
         var zoom: Double?
         var editor: String?
         var remote_images: Bool?
+        var outline: Bool?
     }
 
     public init(toml: String) throws {
@@ -57,6 +59,7 @@ public struct Config: Equatable, Sendable {
         }
         editor = file.editor ?? editor
         remoteImages = file.remote_images ?? remoteImages
+        outline = file.outline ?? outline
     }
 
     /// Written only when the user opens settings and has no file yet.
@@ -80,6 +83,9 @@ public struct Config: Equatable, Sendable {
 
         # Load images from the web. Their servers can see when you open a document.
         remote_images = true
+
+        # Show the outline beside the document. Command-B shows or hides it.
+        outline = false
 
         """
 }
