@@ -2,6 +2,12 @@ import AppKit
 import MarkusCore
 import UniformTypeIdentifiers
 
+/// Remembers more files than the macOS default of 10. The first document controller becomes the shared one.
+private final class RecentFiles: NSDocumentController {
+    // AppKit also reads this on a background thread.
+    nonisolated override var maximumRecentDocumentCount: Int { 50 }
+}
+
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     static let markdownTypes = [UTType(importedAs: "net.daringfireball.markdown")]
 
@@ -19,6 +25,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     // MARK: Launch and quit
 
     func applicationWillFinishLaunching(_ notification: Notification) {
+        _ = RecentFiles()
         Page.prepareSpare(css: settings.themeCSS)
         applyAppearance()
         watchMouseButtons()
@@ -204,6 +211,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     // MARK: Menu commands
 
+    /// Lists recent files, the latest first. The current file comes last.
+    @objc func showRecentFiles(_ sender: Any?) {
+        let current = currentTab?.place?.url.resolvingSymlinksInPath()
+        let recent = NSDocumentController.shared.recentDocumentURLs
+        let files = recent.filter { $0.resolvingSymlinksInPath() != current }
+            + recent.filter { $0.resolvingSymlinksInPath() == current }
+        guard !files.isEmpty, currentTab != nil else { return openDocument(sender) }
+        let browse = { [weak self] in self?.openDocument(nil) ?? () }
+        show(FinderPanel(title: "Open recent file", files: files, onBrowse: browse) { [weak self] index in
+            self?.open(files[index])
+        })
+    }
+
     @objc func openDocument(_ sender: Any?) {
         let panel = NSOpenPanel()
         panel.allowsMultipleSelection = true
@@ -309,7 +329,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         let others = tabs.filter { $0 !== current }.sorted { $0.lastUsed > $1.lastUsed }
         let choices = (others + [current]).compactMap { tab in tab.place.map { (tab: tab, url: $0.url) } }
         guard !choices.isEmpty else { return }
-        show(FinderPanel(files: choices.map(\.url)) { [weak self] index in self?.select(choices[index].tab) })
+        show(FinderPanel(title: "Go to open file", files: choices.map(\.url)) { [weak self] index in self?.select(choices[index].tab) })
     }
 
     @objc func showKeys(_ sender: Any?) { show(HelpPanel()) }

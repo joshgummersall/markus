@@ -47,7 +47,7 @@ public struct KeyReader {
 
     /// The menu shortcuts that `?` lists. Menu.swift defines them.
     public static let menuHelp: [(keys: String, action: String)] = [
-        ("⌘O", "Open a file"),
+        ("⌘O  ⇧⌘O", "Open a recent file, any file"),
         ("⌘P", "Find an open file"),
         ("⌘E", "Open in your editor"),
         ("⌘W  ⇧⌘T", "Close tab, reopen closed tab"),

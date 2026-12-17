@@ -30,7 +30,7 @@ brew install --cask font-ia-writer-quattro font-ia-writer-mono
 
 ## Use
 
-Open files from Finder, by dropping them on the window, with ⌘O, or with `markus notes.md`.
+Open files from Finder, by dropping them on the window, with ⌘O (recent files) or ⇧⌘O (any file), or with `markus notes.md`.
 
 | Action | Keys |
 |---|---|
@@ -39,6 +39,8 @@ Open files from Finder, by dropping them on the window, with ⌘O, or with `mark
 | Reopen a closed tab | ⇧⌘T |
 | New window | ⌘N, or drag a tab out |
 | Go to a tab | ⌘1 to ⌘9 |
+| Find a recent file by name or folder | ⌘O |
+| Browse for a file | ⇧⌘O |
 | Find an open file by name or folder | ⌘P |
 | Find, next, previous | ⌘F, ⌘G, ⇧⌘G |
 | Show or hide the outline | ⌘B |

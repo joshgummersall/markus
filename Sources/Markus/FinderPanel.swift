@@ -1,10 +1,11 @@
 import AppKit
 import MarkusCore
 
-/// Finds an open file by name or folder. It closes when the user chooses a file or goes elsewhere.
+/// Finds a file in a list by name or folder. It closes when the user chooses a file or goes elsewhere.
 final class FinderPanel: FloatingPanel, NSSearchFieldDelegate, NSTableViewDataSource, NSTableViewDelegate {
     private let files: [URL]
     private let onChoose: (Int) -> Void
+    private let onBrowse: (() -> Void)?
     private var matches: [Int]
     private let field = NSSearchField()
     private let table = NSTableView()
@@ -12,14 +13,15 @@ final class FinderPanel: FloatingPanel, NSSearchFieldDelegate, NSTableViewDataSo
     private static let rowHeight = 40.0
     private static let visibleRows = 8
 
-    /// `onChoose` gets the index of the chosen file.
-    init(files: [URL], onChoose: @escaping (Int) -> Void) {
+    /// `onChoose` gets the index of the chosen file. With `onBrowse`, the panel has a Browse button.
+    init(title: String, files: [URL], onBrowse: (() -> Void)? = nil, onChoose: @escaping (Int) -> Void) {
         self.files = files
         self.onChoose = onChoose
+        self.onBrowse = onBrowse
         matches = Array(files.indices)
-        super.init(title: "Go to Open File")
+        super.init(title: title)
 
-        field.placeholderString = "Go to open file"
+        field.placeholderString = title
         field.font = .systemFont(ofSize: 16)
         field.controlSize = .large
         field.delegate = self
@@ -55,10 +57,21 @@ final class FinderPanel: FloatingPanel, NSSearchFieldDelegate, NSTableViewDataSo
             scroll.topAnchor.constraint(equalTo: field.bottomAnchor, constant: 8),
             scroll.leadingAnchor.constraint(equalTo: content.leadingAnchor),
             scroll.trailingAnchor.constraint(equalTo: content.trailingAnchor),
-            scroll.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -6),
             // The inset style adds space above and below the rows.
             scroll.heightAnchor.constraint(equalToConstant: Double(rows) * Self.rowHeight + 20),
         ])
+        if onBrowse != nil {
+            let browse = NSButton(title: "Browse…  ⇧⌘O", target: self, action: #selector(browse))
+            browse.translatesAutoresizingMaskIntoConstraints = false
+            content.addSubview(browse)
+            NSLayoutConstraint.activate([
+                browse.topAnchor.constraint(equalTo: scroll.bottomAnchor, constant: 4),
+                browse.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -14),
+                browse.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -12),
+            ])
+        } else {
+            scroll.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -6).isActive = true
+        }
         contentView = content
         setContentSize(content.fittingSize)
         select(0)
@@ -78,6 +91,11 @@ final class FinderPanel: FloatingPanel, NSSearchFieldDelegate, NSTableViewDataSo
     /// Moves the selection and wraps around.
     private func step(_ count: Int) {
         if !matches.isEmpty { select((table.selectedRow + count + matches.count) % matches.count) }
+    }
+
+    @objc private func browse() {
+        close()
+        onBrowse?()
     }
 
     @objc private func clicked() { choose(table.clickedRow) }

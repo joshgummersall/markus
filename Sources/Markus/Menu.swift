@@ -26,7 +26,8 @@ extension AppDelegate: NSMenuDelegate {
         ])
         add("File", [
             item("New Window", #selector(newWindow), "n"),
-            item("Open…", #selector(openDocument), "o"), submenu(Self.recentMenu), .separator(),
+            item("Open…", #selector(showRecentFiles), "o"),
+            item("Browse…", #selector(openDocument), "o", [.command, .shift]), submenu(Self.recentMenu), .separator(),
             item("Open in Editor", #selector(openInEditor), "e"), .separator(),
             item("Close Tab", #selector(NSWindow.performClose), "w"),
             item("Reopen Closed Tab", #selector(reopenClosedTab), "t", [.command, .shift]),
@@ -94,7 +95,7 @@ extension AppDelegate: NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
         switch menu.title {
         case Self.recentMenu:
-            let recent = NSDocumentController.shared.recentDocumentURLs
+            let recent = NSDocumentController.shared.recentDocumentURLs.prefix(10)
             menu.items = recent.map { url in
                 let choice = item(url.lastPathComponent, #selector(openRecent))
                 choice.representedObject = url

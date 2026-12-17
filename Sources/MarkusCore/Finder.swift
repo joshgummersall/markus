@@ -1,6 +1,6 @@
 import Foundation
 
-/// Searches the open files.
+/// Searches a list of files.
 public enum Finder {
     /// Returns the indices of the files that match, best first. Files that match equally well keep their order.
     ///
