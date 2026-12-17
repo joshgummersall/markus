@@ -2,8 +2,7 @@
 import re
 import sys
 
-OTHER = "font-body font-heading font-mono font-size line-height content-width".split()
-COLORS = ("bg fg muted link border code-bg selection hl-comment hl-keyword hl-string hl-number "
+COLORS = ("bg fg muted link accent border code-bg selection hl-comment hl-keyword hl-string hl-number "
           "hl-function hl-type hl-variable hl-addition hl-deletion").split()
 
 
@@ -29,7 +28,7 @@ def check(css):
     css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
     parts = re.split(r"@media\s*\(\s*prefers-color-scheme:\s*dark\s*\)", css, maxsplit=1)
     light = variables(parts[0])
-    problems = [f"--{name} is missing" for name in OTHER if name not in light]
+    problems = []
     if len(parts) == 1:
         problems.append("there is no dark version")
     for mode, values in zip(("light", "dark"), [light] + [variables(part) for part in parts[1:]]):
@@ -41,7 +40,7 @@ def check(css):
                 problems.append(f"{mode}: --{name} must be a hex color, such as #1a2b3c")
             else:
                 usable[name] = values[name]
-        pairs = [("fg", "bg", 7), ("muted", "bg", 4.5), ("link", "bg", 4.5), ("fg", "selection", 4.5), ("fg", "code-bg", 7)]
+        pairs = [("fg", "bg", 7), ("muted", "bg", 4.5), ("accent", "bg", 2), ("link", "bg", 4.5), ("fg", "selection", 4.5), ("fg", "code-bg", 7)]
         pairs += [(name, "code-bg", 4.5) for name in COLORS if name.startswith("hl-")]
         for text, back, minimum in pairs:
             if text in usable and back in usable:

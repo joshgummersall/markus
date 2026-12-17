@@ -37,6 +37,11 @@ final class Tab: NSObject, NSWindowDelegate {
     private var remoteImages: Bool
     private var loading: Task<Void, Never>?
 
+    private var keys = KeyReader()
+    private var showsHints = false
+    /// A run of heading jumps is one step in the history.
+    private var isSteppingHeadings = false
+
     /// Called after a render reaches the screen. Used only by the benchmark.
     var onPaint: (() -> Void)?
 
@@ -253,8 +258,7 @@ final class Tab: NSObject, NSWindowDelegate {
             place?.scroll = y
             app.saveSessionSoon()
         case .copy(let text):
-            NSPasteboard.general.clearContents()
-            NSPasteboard.general.setString(text, forType: .string)
+            copy(text)
         case .crashed:
             shownData = nil
             settingsChanged()
@@ -345,8 +349,8 @@ final class Tab: NSObject, NSWindowDelegate {
 
     // MARK: Commands
 
-    func showFind() {
-        if page != nil { findBar.show() }
+    func showFind(closesOnReturn: Bool = false) {
+        if page != nil { findBar.show(closesOnReturn: closesOnReturn) }
     }
 
     func findNext(backwards: Bool) {
@@ -358,7 +362,98 @@ final class Tab: NSObject, NSWindowDelegate {
         let configuration = WKFindConfiguration()
         configuration.backwards = backwards
         page.webView.find(text, configuration: configuration) { [weak self] result in
-            self?.findBar.report(found: result.matchFound)
+            guard let self else { return }
+            findBar.report(found: result.matchFound)
+            if findBar.isHidden, !result.matchFound { banner.flash("“\(text)” was not found") }
+        }
+    }
+
+    private func copyPath() {
+        guard let path = place?.url.path else { return }
+        copy(path)
+        banner.flash("Copied \(path)")
+    }
+
+    private func copy(_ text: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+    }
+
+    // MARK: Keys
+
+    /// Handles a Vim-style key. Returns false if the key should reach the page as usual.
+    func press(_ key: String, isRepeat: Bool) -> Bool {
+        if let help = window.attachedSheet as? HelpPanel {
+            help.close()
+            return true
+        }
+        if showsHints {
+            Task {
+                if key == "escape" {
+                    showsHints = false
+                    await page?.hideHints()
+                } else if await page?.typeHint(key) != true {
+                    // Scrolling or clicking removed the hints, so the key has its usual meaning.
+                    showsHints = false
+                    _ = press(key, isRepeat: isRepeat)
+                }
+            }
+            return true
+        }
+        if key == "escape" {
+            keys.reset()
+            guard stack.views.contains(where: { $0 is FindBar && !$0.isHidden }) else { return false }
+            findBar.close()
+            return true
+        }
+        switch keys.press(key) {
+        case .unused: return false
+        case .waiting: return true
+        case .run(let command):
+            if !isRepeat || command.repeats { run(command) }
+            return true
+        }
+    }
+
+    private func run(_ command: KeyCommand) {
+        let wasSteppingHeadings = isSteppingHeadings
+        isSteppingHeadings = false
+        switch command {
+        case .scroll(let lines): Task { await page?.scroll(lines: lines) }
+        case .halfPage(let count): Task { await page?.scroll(halfPages: count) }
+        case .top: leap { await $0.scrollToEdge(bottom: false) }
+        case .bottom: leap { await $0.scrollToEdge(bottom: true) }
+        case .heading(let count):
+            isSteppingHeadings = true
+            leap(remembers: !wasSteppingHeadings) { await $0.scroll(headings: count) }
+        case .history(let count):
+            for _ in 0..<min(abs(count), backward.count + forward.count) { count < 0 ? goBack() : goForward() }
+        case .find: showFind(closesOnReturn: true)
+        case .findNext(let count):
+            for _ in 0..<min(abs(count), 100) { findNext(backwards: count < 0) }
+        case .hints(let background):
+            showsHints = page != nil
+            Task {
+                if await page?.showHints(background: background) != true {
+                    showsHints = false
+                    banner.flash("No links on screen")
+                }
+            }
+        case .copyPath: copyPath()
+        case .help: window.beginSheet(HelpPanel())
+        case .outline: app.toggleOutline(nil)
+        case .closeTab: window.performClose(nil)
+        case .reopenTab: app.reopenClosedTab(nil)
+        case .switchTab(let count): app.switchTab(by: count)
+        case .goToTab(let number): app.goToTab(number)
+        }
+    }
+
+    /// Moves within the document and adds the starting position to the history.
+    private func leap(remembers: Bool = true, _ move: @escaping (Page) async -> Double?) {
+        guard let page, let url = place?.url, shownData != nil else { return }
+        Task {
+            if let start = await move(page), remembers { remember(Place(url: url, scroll: start)) }
         }
     }
 

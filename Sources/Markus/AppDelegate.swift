@@ -23,6 +23,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         Page.prepareSpare(css: settings.themeCSS)
         applyAppearance()
         watchMouseButtons()
+        watchKeys()
         NSApp.mainMenu = makeMenu()
         settings.onChange = { [weak self] in
             self?.applyAppearance()
@@ -260,6 +261,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         }
     }
 
+    /// Reads Vim-style keys before the page does, unless the user is typing in a text field.
+    private func watchKeys() {
+        NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            guard let tab = self?.tabs.first(where: { $0.window === event.window }),
+                  !(tab.window.firstResponder is NSText),
+                  event.modifierFlags.isDisjoint(with: [.command, .option]),
+                  var key = event.charactersIgnoringModifiers, !key.isEmpty
+            else { return event }
+            if event.modifierFlags.contains(.control) { key = "ctrl+" + key.lowercased() }
+            if event.keyCode == 53 { key = "escape" }
+            return tab.press(key, isRepeat: event.isARepeat) ? nil : event
+        }
+    }
+
+    @objc func showKeys(_ sender: Any?) { currentTab?.window.beginSheet(HelpPanel()) }
+
     @objc func toggleOutline(_ sender: Any?) {
         showsOutline.toggle()
         UserDefaults.standard.set(showsOutline, forKey: Self.outlineKey)
@@ -276,7 +293,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     }
 
     @objc func chooseTheme(_ sender: NSMenuItem) {
-        settings.override { $0.theme = sender.title }
+        guard let name = sender.representedObject as? String else { return }
+        settings.override { $0.theme = name }
     }
 
     @objc func chooseAppearance(_ sender: NSMenuItem) {
@@ -285,10 +303,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     }
 
     @objc func selectTab(_ sender: NSMenuItem) {
-        guard let window = currentTab?.window, let windows = window.tabbedWindows else { return }
         // ⌘9 selects the last tab, as in Safari.
-        let target = sender.tag == 9 ? windows.last : windows.dropFirst(sender.tag - 1).first
-        target?.makeKeyAndOrderFront(nil)
+        goToTab(sender.tag == 9 ? currentTab?.window.tabbedWindows?.count ?? 1 : sender.tag)
+    }
+
+    func goToTab(_ number: Int) {
+        guard let windows = currentTab?.window.tabbedWindows, windows.indices.contains(number - 1) else { return }
+        windows[number - 1].makeKeyAndOrderFront(nil)
+    }
+
+    /// Moves right, or left if negative, and wraps around.
+    func switchTab(by count: Int) {
+        guard let window = currentTab?.window, let windows = window.tabbedWindows,
+              let index = windows.firstIndex(of: window)
+        else { return }
+        let size = windows.count
+        goToTab(((index + count) % size + size) % size + 1)
     }
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {

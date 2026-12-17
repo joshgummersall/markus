@@ -157,4 +157,40 @@ final class PageHarness: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
         #expect(page.messages.contains { $0["type"] as? String == "link" && $0["href"] as? String == "https://e.com/" })
         #expect(page.messages.contains { $0["type"] as? String == "anchor" && $0["anchor"] as? String == "far" })
     }
+
+    @Test func movesByHeadingAndEdge() async throws {
+        let page = try await PageHarness()
+        let filler = String(repeating: "x\n\n", count: 60)
+        try await page.run("const s = document.createElement('style'); s.textContent = 'h1 { scroll-margin-top: 16px }'; document.head.append(s)")
+        try await page.render((1...4).map { "# H\($0)\n\n\(filler)" }.joined(separator: "\n"))
+        func top() async throws -> String? {
+            try await page.run("return [...document.querySelectorAll('h1')].find((h) => Math.abs(h.getBoundingClientRect().top - 16) < 3)?.textContent") as? String
+        }
+        #expect(try await page.run("return markus.scrollToHeading(1)") is Double)
+        #expect(try await page.run("return markus.scrollToHeading(1)") is Double)
+        let here = try await top()
+        try await page.run("markus.scrollToHeading(-1)")
+        let previous = try await top()
+        #expect(here != nil && previous != nil && here! > previous!)
+        try await page.run("markus.scrollToEdge(true)")
+        #expect(try await page.run("return Math.abs(scrollY + innerHeight - document.documentElement.scrollHeight) < 2") as? Bool == true)
+        #expect(try await page.run("return markus.scrollToEdge(false)") is Double)
+        #expect(try await page.run("return markus.scrollToEdge(false) === null") as? Bool == true)
+    }
+
+    @Test func followsLinkHints() async throws {
+        let page = try await PageHarness()
+        try await page.render("plain")
+        #expect(try await page.run("return markus.showHints(false)") as? Bool == false)
+        #expect(try await page.run("return markus.typeHint('s')") as? Bool == false)
+
+        try await page.render((0..<20).map { "[l\($0)](https://e.com/\($0))" }.joined(separator: " ") + "\n\n" + String(repeating: "x\n\n", count: 200) + "[far](https://e.com/far)")
+        #expect(try await page.run("return markus.showHints(true)") as? Bool == true)
+        let labels = try await page.run("return [...document.querySelectorAll('.markus-hint')].map((h) => h.textContent)") as? [String] ?? []
+        #expect(labels.count == 20)
+        #expect(Set(labels).count == 20)
+        for key in labels[17] { try await page.run("return markus.typeHint(key)", ["key": String(key)]) }
+        #expect(page.messages.contains { $0["href"] as? String == "https://e.com/17" && $0["background"] as? Bool == true })
+        #expect(try await page.run("return document.querySelectorAll('.markus-hint').length") as? Int == 0)
+    }
 }

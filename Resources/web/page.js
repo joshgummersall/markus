@@ -199,10 +199,11 @@ const markus = (() => {
   // `isNew` means a different document, so nothing on the page is worth keeping.
   function render(html, options) {
     const next = parse(html, options);
+    hideHints();
     if (options.isNew) {
       document.querySelector("article").replaceChildren();
       shown = [];
-      target = null;
+      target = goal = null;
       clearTimeout(scrollTimer);
       scrollTimer = 0;
       window.scrollTo(0, 0);
@@ -219,7 +220,7 @@ const markus = (() => {
   function scrollToAnchor(anchor) {
     const element = anchor === "" || anchor === "top" ? document.body : findAnchor(anchor);
     if (!element) return false;
-    target = null;
+    target = goal = null;
     for (let parent = element.parentElement; parent; parent = parent.parentElement) {
       if (parent.localName === "details") parent.open = true;
     }
@@ -228,20 +229,130 @@ const markus = (() => {
   }
 
   function scrollTo(y) {
+    goal = null;
     target = y;
     window.scrollTo(0, y);
+  }
+
+  // ---- Keyboard movement ----
+
+  let goal = null; // Where a glide is heading. Repeated keys move the goal, so holding one is smooth.
+
+  function glide(distance) {
+    target = null;
+    const limit = document.documentElement.scrollHeight - window.innerHeight;
+    const isMoving = goal !== null;
+    goal = Math.max(0, Math.min(limit, (goal ?? window.scrollY) + distance));
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      window.scrollTo(0, goal);
+      goal = null;
+    } else if (!isMoving) {
+      requestAnimationFrame(glideStep);
+    }
+  }
+
+  function glideStep() {
+    if (goal === null) return;
+    const rest = goal - window.scrollY;
+    if (Math.abs(rest) <= 2) {
+      window.scrollTo(0, goal);
+      goal = null;
+      return;
+    }
+    // WebKit rounds positions, so a smaller step might not move the page at all.
+    window.scrollBy(0, Math.sign(rest) * Math.max(1, Math.abs(rest) * 0.35));
+    requestAnimationFrame(glideStep);
+  }
+
+  const scrollLines = (count) => glide(count * 60);
+  const scrollHalfPages = (count) => glide(count * window.innerHeight / 2);
+
+  // These return the position they left, or null if the page did not move.
+  function leap(move) {
+    const start = window.scrollY;
+    goal = target = null;
+    move();
+    return window.scrollY === start ? null : start;
+  }
+
+  const scrollToEdge = (isBottom) =>
+    leap(() => window.scrollTo(0, isBottom ? document.documentElement.scrollHeight : 0));
+
+  function scrollToHeading(count) {
+    const all = [...document.querySelectorAll("[data-anchor]")].filter((h) => h.getClientRects().length);
+    // A heading that was just jumped to sits 16px from the top (scroll-margin-top in base.css).
+    const candidates = count > 0
+      ? all.filter((h) => h.getBoundingClientRect().top > 18)
+      : all.filter((h) => h.getBoundingClientRect().top < 14).reverse();
+    const heading = candidates[Math.min(Math.abs(count), candidates.length) - 1];
+    return heading ? leap(() => heading.scrollIntoView()) : null;
+  }
+
+  // ---- Link hints ----
+
+  const HINT_KEYS = "sadfjklewcmpgh";
+  let hints = null; // { layer, background, typed, links: Map(label -> link) }
+
+  function hideHints() {
+    hints?.layer.remove();
+    hints = null;
+  }
+
+  function showHints(background) {
+    hideHints();
+    const places = [];
+    for (const link of document.querySelectorAll("article a[href]")) {
+      const box = [...link.getClientRects()].find((r) =>
+        r.width && r.bottom > 0 && r.top < window.innerHeight && r.right > 0 && r.left < window.innerWidth);
+      if (box) places.push({ link, box });
+    }
+    if (!places.length) return false;
+    let length = 1;
+    while (HINT_KEYS.length ** length < places.length) length++;
+    const layer = document.createElement("div");
+    const links = new Map();
+    places.forEach(({ link, box }, index) => {
+      let label = "";
+      for (let rest = index, i = 0; i < length; i++, rest = Math.floor(rest / HINT_KEYS.length)) {
+        label += HINT_KEYS[rest % HINT_KEYS.length];
+      }
+      const tag = document.createElement("span");
+      tag.className = "markus-hint";
+      tag.textContent = label;
+      tag.style.left = `${Math.max(0, box.left - 4)}px`;
+      tag.style.top = `${Math.max(0, box.top - 8)}px`;
+      layer.append(tag);
+      links.set(label, link);
+    });
+    document.body.append(layer);
+    hints = { layer, background, typed: "", links };
+    return true;
+  }
+
+  // Returns false if no hints are on screen, so the key keeps its usual meaning.
+  function typeHint(key) {
+    if (!hints) return false;
+    const typed = hints.typed + key.toLowerCase();
+    const { links, background, layer } = hints;
+    if (links.has(typed)) {
+      hideHints();
+      follow(links.get(typed).getAttribute("href"), background);
+    } else if ([...links.keys()].some((label) => label.startsWith(typed))) {
+      hints.typed = typed;
+      for (const tag of layer.children) tag.hidden = !tag.textContent.startsWith(typed);
+    } else {
+      hideHints();
+    }
+    return true;
   }
 
   // ---- Events ----
 
   const linkAt = (event) => event.target.closest?.("a[href]")?.getAttribute("href");
 
-  function follow(event) {
-    const href = linkAt(event);
-    if (!href) return;
-    event.preventDefault();
+  function follow(href, background) {
     if (!href.startsWith("#")) {
-      post("link", { href, background: event.metaKey || event.button === 1 });
+      post("link", { href, background });
       return;
     }
     let anchor = href.slice(1);
@@ -249,14 +360,21 @@ const markus = (() => {
     post("anchor", { anchor });
   }
 
+  function followClick(event) {
+    const href = linkAt(event);
+    if (!href) return;
+    event.preventDefault();
+    follow(href, event.metaKey || event.button === 1);
+  }
+
   document.addEventListener("click", (event) => {
     const button = event.target.closest?.(".markus-copy");
-    if (!button) return follow(event);
+    if (!button) return followClick(event);
     post("copy", { text: button.parentElement.querySelector("code").textContent });
     button.textContent = "Copied";
     setTimeout(() => { button.textContent = "Copy"; }, 1200);
   });
-  document.addEventListener("auxclick", (event) => { if (event.button === 1) follow(event); });
+  document.addEventListener("auxclick", (event) => { if (event.button === 1) followClick(event); });
 
   let hovered = "";
   document.addEventListener("mouseover", (event) => {
@@ -266,6 +384,7 @@ const markus = (() => {
   document.documentElement.addEventListener("mouseleave", () => post("hover", { href: hovered = "" }));
 
   document.addEventListener("scroll", () => {
+    hideHints();
     scrollTimer ||= setTimeout(() => {
       scrollTimer = 0;
       post("scroll", { y: window.scrollY });
@@ -274,11 +393,14 @@ const markus = (() => {
 
   document.addEventListener("load", () => { if (target !== null) window.scrollTo(0, target); }, true);
   for (const type of ["wheel", "keydown", "mousedown"]) {
-    document.addEventListener(type, () => { target = null; }, { passive: true });
+    document.addEventListener(type, () => { target = goal = null; }, { passive: true });
   }
+  document.addEventListener("mousedown", hideHints);
+  window.addEventListener("resize", hideHints);
 
   return {
-    render, scrollToAnchor, scrollTo,
+    render, scrollToAnchor, scrollTo, scrollLines, scrollHalfPages, scrollToEdge, scrollToHeading,
+    showHints, typeHint, hideHints,
     setTheme: (css) => { document.getElementById("theme").textContent = css; },
     painted: () => new Promise((done) => {
       requestAnimationFrame(() => requestAnimationFrame(done));

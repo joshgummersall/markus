@@ -1,8 +1,19 @@
-/* Layout shared by every theme. Themes set the variables; see .claude/skills/markus-theme/SKILL.md. */
+/* The look shared by every theme, inspired by the iA Writer editor: one calm typeface, one size,
+   wide leading, hanging heading marks. Themes set the colors and may change anything else.
+   See .claude/skills/markus-theme/SKILL.md. */
+:root {
+  --font-body: "iA Writer Quattro V", "iA Writer Quattro S", "iA Writer Duo S", "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  --font-heading: var(--font-body);
+  --font-mono: "iA Writer Mono V", "iA Writer Mono S", "IBM Plex Mono", ui-monospace, Menlo, monospace;
+  --font-size: 17px;
+  --line-height: 1.7;
+  --content-width: calc(66ch + 128px);
+}
+
 * { box-sizing: border-box; }
 html { background: var(--bg); -webkit-text-size-adjust: none; }
 body { margin: 0; color: var(--fg); font: var(--font-size)/var(--line-height) var(--font-body); overflow-wrap: break-word; }
-article { max-width: var(--content-width); margin: 0 auto; padding: 40px 32px 96px; }
+article { max-width: var(--content-width); margin: 0 auto; padding: 56px 64px 40vh; }
 article > :first-child { margin-top: 0; }
 ::selection { background: var(--selection); }
 
@@ -14,26 +25,32 @@ li > p { margin-bottom: .6em; }
 li:has(> input[type=checkbox]), li:has(> p:first-child > input[type=checkbox]) { list-style: none; }
 li > input[type=checkbox], li > p:first-child > input[type=checkbox] { margin: 0 .5em 0 -1.5em; vertical-align: -.1em; }
 
-h1, h2, h3, h4, h5, h6 { font-family: var(--font-heading); line-height: 1.25; margin: 1.6em 0 .6em; scroll-margin-top: 16px; }
-h1 { font-size: 2em; }
-h2 { font-size: 1.5em; }
-h3 { font-size: 1.25em; }
-h4 { font-size: 1em; }
-h5 { font-size: .9em; }
-h6 { font-size: .85em; color: var(--muted); }
+h1, h2, h3, h4, h5, h6 { position: relative; font-family: var(--font-heading); font-size: 1em; margin: 2.2em 0 .8em; scroll-margin-top: 16px; }
+h1 { font-size: 1.3em; line-height: 1.4; }
 
-a { color: var(--link); text-decoration: none; }
-a:hover { text-decoration: underline; }
+/* The marks hang in the margin, so headings stay aligned with the text. */
+:is(h1, h2, h3, h4, h5, h6)::before { position: absolute; right: 100%; margin-right: .5em; font-weight: 400; color: var(--muted); opacity: .7; }
+h1::before { content: "#"; }
+h2::before { content: "##"; }
+h3::before { content: "###"; }
+h4::before { content: "####"; }
+h5::before { content: "#####"; letter-spacing: -.15em; }
+h6::before { content: "######"; letter-spacing: -.25em; }
+
+a { color: var(--link); text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 1.5px; text-underline-offset: 4px; }
+a:hover { color: var(--accent); }
+sup a { text-decoration: none; color: var(--muted); }
+::marker { color: var(--muted); }
 img { max-width: 100%; height: auto; vertical-align: middle; }
-hr { border: 0; border-top: 1px solid var(--border); margin: 2em 0; }
-blockquote { padding: 0 1em; color: var(--muted); border-left: 3px solid var(--border); }
+hr { width: 5em; border: 0; border-top: 1px solid var(--border); margin: 3em auto; }
+blockquote { padding: 0 1em; border-left: 2px solid var(--accent); }
 blockquote > :last-child { margin-bottom: 0; }
 summary { cursor: default; }
 
-code, kbd, samp, pre, tt { font-family: var(--font-mono); font-size: .875em; }
+code, kbd, samp, pre, tt { font-family: var(--font-mono); font-size: .92em; }
 code, tt { padding: .15em .35em; border-radius: 5px; background: var(--code-bg); }
 kbd { padding: .15em .4em; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 5px; background: var(--code-bg); }
-pre { margin: 0 0 1em; padding: 14px 16px; overflow-x: auto; line-height: 1.5; border-radius: 8px; background: var(--code-bg); }
+pre { margin: 0 0 1em; padding: 14px 16px; overflow-x: auto; line-height: 1.5; border-radius: 4px; background: var(--code-bg); }
 pre code { padding: 0; font-size: 1em; background: none; }
 pre.plain { padding: 0; white-space: pre-wrap; background: none; }
 
@@ -41,8 +58,11 @@ pre.plain { padding: 0; white-space: pre-wrap; background: none; }
 .markus-copy { position: absolute; top: 8px; right: 8px; padding: 3px 9px; font: 12px system-ui; color: var(--muted); background: var(--bg); border: 1px solid var(--border); border-radius: 6px; opacity: 0; }
 .markus-code:hover .markus-copy { opacity: 1; }
 
+.markus-hint { position: fixed; z-index: 1; padding: 1px 4px; font: 600 11px/1.4 var(--font-mono); text-transform: uppercase; color: var(--bg); background: var(--fg); border-radius: 4px; }
+.markus-hint[hidden] { display: none; }
+
 table { display: block; width: max-content; max-width: 100%; overflow-x: auto; border-collapse: collapse; }
-th, td { padding: 6px 13px; border: 1px solid var(--border); }
+th, td { padding: 6px 13px; border-bottom: 1px solid var(--border); }
 th { font-weight: 600; }
 .footnotes { margin-top: 3em; padding-top: 1em; font-size: .875em; color: var(--muted); border-top: 1px solid var(--border); }
 
@@ -58,3 +78,4 @@ th { font-weight: 600; }
 .hljs-deletion { color: var(--hl-deletion); }
 .hljs-emphasis { font-style: italic; }
 .hljs-strong { font-weight: 600; }
+.hljs-keyword, .hljs-title { font-weight: 600; }

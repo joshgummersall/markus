@@ -78,6 +78,11 @@ final class TemporaryFolder {
         #expect(try Config(toml: "") == Config())
     }
 
+    @Test func showsThemeNamesAsTitles() {
+        #expect(Theme.title("writer") == "Writer")
+        #expect(Theme.title("solarized-dark") == "Solarized Dark")
+    }
+
     @Test func acceptsWholeNumberZoom() throws {
         #expect(try Config(toml: "zoom = 2").zoom == 2)
     }
@@ -217,5 +222,36 @@ final class TemporaryFolder {
             { try "two".write(to: target, atomically: true, encoding: .utf8) },
             { try "three".write(to: target, atomically: false, encoding: .utf8) },
         ])
+    }
+}
+
+@Suite struct KeyTests {
+    /// Types the keys and returns every command that ran.
+    private func type(_ keys: String...) -> [KeyCommand] {
+        var reader = KeyReader()
+        return keys.compactMap { if case .run(let command) = reader.press($0) { command } else { nil } }
+    }
+
+    @Test func readsSequencesAndCounts() {
+        #expect(type("j", "k", "ctrl+d", "ctrl+u") == [.scroll(1), .scroll(-1), .halfPage(1), .halfPage(-1)])
+        #expect(type("g", "g", "G", "]", "]", "[", "[") == [.top, .bottom, .heading(1), .heading(-1)])
+        #expect(type("1", "0", "j") == [.scroll(10)])
+        #expect(type("g", "t", "g", "T") == [.switchTab(1), .switchTab(-1)])
+        #expect(type("3", "g", "t", "2", "g", "T") == [.goToTab(3), .switchTab(-2)])
+        #expect(type("H", "2", "L") == [.history(-1), .history(2)])
+    }
+
+    @Test func aWrongKeyCancelsTheSequence() {
+        #expect(type("g", "j", "j") == [.scroll(1)])
+        #expect(type("5", "q", "j") == [.scroll(1)])
+    }
+
+    @Test func leavesOtherKeysAlone() {
+        var reader = KeyReader()
+        for key in [" ", "0", "q", "\u{F700}"] { #expect(reader.press(key) == .unused) }
+    }
+
+    @Test func limitsHugeCounts() {
+        #expect(type("9", "9", "9", "9", "9", "9", "j") == [.scroll(9999)])
     }
 }

@@ -69,6 +69,7 @@ extension AppDelegate: NSMenuDelegate {
             item("Minimize", #selector(NSWindow.performMiniaturize), "m"),
             item("Zoom", #selector(NSWindow.performZoom)), .separator(),
         ] + tabs + [zoomInUnshifted])
+        add("Help", [item("Keys", #selector(showKeys), "?", [.command, .shift])])
         return bar
     }
 
@@ -104,7 +105,8 @@ extension AppDelegate: NSMenuDelegate {
             menu.addItem(clear)
         case Self.themeMenu:
             menu.items = settings.themeNames.map { name in
-                let choice = item(name, #selector(chooseTheme))
+                let choice = item(Theme.title(name), #selector(chooseTheme))
+                choice.representedObject = name
                 choice.state = name == settings.config.theme ? .on : .off
                 return choice
             }

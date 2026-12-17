@@ -1,13 +1,5 @@
-/* Inspired by the iA Writer editor: one calm typeface, one size, wide leading, hanging heading marks.
-   Best with iA's own free fonts: brew install --cask font-ia-writer-quattro font-ia-writer-mono */
+/* Near-black on soft white, after the iA Writer editor. */
 :root {
-  --font-body: "iA Writer Quattro V", "iA Writer Quattro S", "iA Writer Duo S", "IBM Plex Mono", ui-monospace, Menlo, monospace;
-  --font-heading: var(--font-body);
-  --font-mono: "iA Writer Mono V", "iA Writer Mono S", "IBM Plex Mono", ui-monospace, Menlo, monospace;
-  --font-size: 17px;
-  --line-height: 1.7;
-  --content-width: calc(66ch + 128px);
-
   --bg: #f7f7f7;
   --fg: #1f1f1f;
   --muted: #6c6c6c;
@@ -50,27 +42,3 @@
     --hl-deletion: #f09090;
   }
 }
-
-article { padding: 56px 64px 40vh; }
-h1, h2, h3, h4, h5, h6 { position: relative; font-size: 1em; line-height: inherit; color: var(--fg); margin: 2.2em 0 .8em; }
-h1 { font-size: 1.3em; line-height: 1.4; }
-
-/* The marks hang in the margin, so headings stay aligned with the text. */
-:is(h1, h2, h3, h4, h5, h6)::before { position: absolute; right: 100%; margin-right: .5em; font-weight: 400; color: var(--muted); opacity: .7; }
-h1::before { content: "#"; }
-h2::before { content: "##"; }
-h3::before { content: "###"; }
-h4::before { content: "####"; }
-h5::before { content: "#####"; letter-spacing: -.15em; }
-h6::before { content: "######"; letter-spacing: -.25em; }
-
-article a { text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 1.5px; text-underline-offset: 4px; }
-article a:hover { color: var(--accent); }
-article sup a { text-decoration: none; color: var(--muted); }
-::marker { color: var(--muted); }
-blockquote { color: inherit; border-left: 2px solid var(--accent); }
-code, kbd, samp, pre, tt { font-size: .92em; }
-pre { border-radius: 4px; }
-th, td { border-width: 0 0 1px; }
-hr { width: 5em; margin: 3em auto; }
-.hljs-keyword, .hljs-title { font-weight: 600; }

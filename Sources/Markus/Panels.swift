@@ -1,4 +1,5 @@
 import AppKit
+import MarkusCore
 
 /// The list of headings beside the document.
 final class OutlineController: NSViewController, NSTableViewDataSource, NSTableViewDelegate {
@@ -53,6 +54,8 @@ final class OutlineController: NSViewController, NSTableViewDataSource, NSTableV
 final class FindBar: NSStackView, NSSearchFieldDelegate {
     var onFind: (_ text: String, _ backwards: Bool) -> Void = { _, _ in }
     var onClose: () -> Void = {}
+    /// Vim style: Return accepts the search and goes back to the document.
+    private var closesOnReturn = false
     let field = NSSearchField()
     private let status = NSTextField(labelWithString: "")
 
@@ -71,7 +74,8 @@ final class FindBar: NSStackView, NSSearchFieldDelegate {
 
     required init(coder: NSCoder) { fatalError("Not used") }
 
-    func show() {
+    func show(closesOnReturn: Bool) {
+        self.closesOnReturn = closesOnReturn
         isHidden = false
         window?.makeFirstResponder(field)
     }
@@ -80,7 +84,7 @@ final class FindBar: NSStackView, NSSearchFieldDelegate {
         status.stringValue = found || field.stringValue.isEmpty ? "" : "Not found"
     }
 
-    @objc private func close() {
+    @objc func close() {
         isHidden = true
         onClose()
     }
@@ -92,7 +96,8 @@ final class FindBar: NSStackView, NSSearchFieldDelegate {
     func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
         switch selector {
         case #selector(NSResponder.insertNewline):
-            onFind(field.stringValue, NSEvent.modifierFlags.contains(.shift))
+            // Typing has already moved to the first match.
+            closesOnReturn ? close() : onFind(field.stringValue, NSEvent.modifierFlags.contains(.shift))
         case #selector(NSResponder.cancelOperation):
             close()
         default:
@@ -143,6 +148,47 @@ final class Banner: NSStackView {
         guard brief == nil else { return }
         label.stringValue = lasting ?? ""
         isHidden = lasting == nil
+    }
+}
+
+/// Lists the keys. Any key or click closes it.
+final class HelpPanel: NSPanel {
+    init() {
+        super.init(contentRect: .zero, styleMask: [.titled], backing: .buffered, defer: true)
+        let title = NSTextField(labelWithString: "Keys")
+        title.font = .boldSystemFont(ofSize: 15)
+        let rows = KeyReader.help.map { row in
+            let keys = NSTextField(labelWithString: row.keys)
+            keys.font = .monospacedSystemFont(ofSize: 13, weight: .semibold)
+            let action = NSTextField(labelWithString: row.action)
+            action.font = .systemFont(ofSize: 13)
+            return [keys, action]
+        }
+        let grid = NSGridView(views: rows)
+        grid.rowSpacing = 7
+        grid.columnSpacing = 22
+        grid.rowAlignment = .firstBaseline
+        let note = NSTextField(labelWithString: "Type a number first to repeat: 5j scrolls five steps.")
+        note.font = .systemFont(ofSize: 11)
+        note.textColor = .secondaryLabelColor
+        let stack = NSStackView(views: [title, grid, note])
+        stack.orientation = .vertical
+        stack.alignment = .leading
+        stack.spacing = 16
+        stack.edgeInsets = NSEdgeInsets(top: 22, left: 26, bottom: 20, right: 26)
+        contentView = stack
+        // The fitting size leaves out the right inset, because the rows align to the left.
+        setContentSize(NSSize(width: stack.fittingSize.width + stack.edgeInsets.right, height: stack.fittingSize.height))
+    }
+
+    override var canBecomeKey: Bool { true }
+    override func keyDown(with event: NSEvent) { close() }
+    override func cancelOperation(_ sender: Any?) { close() }
+    override func mouseDown(with event: NSEvent) { close() }
+
+    override func close() {
+        sheetParent?.endSheet(self)
+        super.close()
     }
 }
 

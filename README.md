@@ -18,7 +18,7 @@ scripts/install.sh
 
 This builds Markus, copies it to `/Applications`, makes it the default app for Markdown files, and links the `markus` command into `~/.local/bin`. Set `MARKUS_BIN` to use another folder.
 
-The built-in theme looks best with iA's free fonts. Without them it uses IBM Plex Mono or SF Mono.
+Markus looks best with iA's free fonts. Without them it uses IBM Plex Mono or SF Mono.
 
 ```sh
 brew install --cask font-ia-writer-quattro font-ia-writer-mono
@@ -38,6 +38,19 @@ Open files from Finder, by dropping them on the window, with ⌘O, or with `mark
 | Show the outline | ⌃⌘S |
 | Open in your editor | ⌘E |
 
+Vim-style keys also work. Press `?` to see them in the app.
+
+| Keys | Action |
+|---|---|
+| `j` `k`, `ctrl+d` `ctrl+u` | Scroll a step, half a page |
+| `gg` `G`, `]]` `[[` | Top and bottom, next and previous heading |
+| `H` `L` | Back, forward |
+| `f` `F` | Follow a link by typing its label, in a background tab |
+| `/` `n` `N` | Find, next, previous |
+| `gt` `gT`, `3gt` | Next and previous tab, go to tab 3 |
+| `x` `X` | Close the tab, reopen a closed tab |
+| `o`, `yy` | Show the outline, copy the file's path |
+
 Links to Markdown and text files open in the same tab. Web links open in your browser. Other documents open in their default app. Folders, apps and scripts are only shown in Finder.
 
 Scripts in documents never run.
@@ -47,7 +60,7 @@ Scripts in documents never run.
 ⌘, opens `~/.config/markus/config.toml` in your editor, and creates it the first time. Saved changes apply immediately.
 
 ```toml
-theme = "writer"
+theme = "writer"        # or "tokyo-night", "tokyo-night-storm", "tokyo-night-moon"
 appearance = "system"   # or "light", "dark"
 zoom = 1.0
 editor = "default"      # or an app name, such as "VimR"
@@ -58,7 +71,9 @@ Markus never edits this file, so it is safe to keep in chezmoi or another dotfil
 
 ## Themes
 
-Put a `.css` file in `~/.config/markus/themes/` and choose it in View > Theme. Start from [writer.css](Resources/themes/writer.css).
+Markus comes with Writer, modeled on iA Writer, and three styles of Tokyo Night. Choose one in View > Theme.
+
+To add your own, put a `.css` file in `~/.config/markus/themes/`. Start from [writer.css](Resources/themes/writer.css). A theme needs only colors; the typography comes from [base.css](Resources/web/base.css) unless the theme changes it.
 
 The [markus-theme](.claude/skills/markus-theme/SKILL.md) skill lets Claude Code make a theme from a terminal color scheme, an editor theme or a screenshot. It is available inside this repository. To use it anywhere:
 
@@ -88,4 +103,4 @@ Medians of 10 runs in December 2026 on an Apple silicon Mac. Opening a tab misse
 
 ## License
 
-[MIT](LICENSE). Markus includes [highlight.js](Resources/web/highlight.LICENSE) (BSD 3-Clause), [swift-cmark](https://github.com/swiftlang/swift-cmark) (BSD 2-Clause) and [TOMLDecoder](https://github.com/dduan/TOMLDecoder) (MIT).
+[MIT](LICENSE). Markus includes [highlight.js](Resources/web/highlight.LICENSE) (BSD 3-Clause), [swift-cmark](https://github.com/swiftlang/swift-cmark) (BSD 2-Clause), [TOMLDecoder](https://github.com/dduan/TOMLDecoder) (MIT) and colors from [Tokyo Night](https://github.com/folke/tokyonight.nvim) (Apache 2.0, changed).

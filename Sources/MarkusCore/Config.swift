@@ -64,7 +64,8 @@ public struct Config: Equatable, Sendable {
         # Markus settings. Saved changes apply immediately.
         # Markus never edits this file. Menu choices last until you quit.
 
-        # "writer", or the name of a file in themes/ without ".css"
+        # "writer", "tokyo-night", "tokyo-night-storm", "tokyo-night-moon",
+        # or the name of a file in themes/ without ".css"
         theme = "writer"
 
         # "system", "light" or "dark"
@@ -86,6 +87,11 @@ public struct Config: Equatable, Sendable {
 public enum Theme {
     public static func isValidName(_ name: String) -> Bool {
         !name.isEmpty && !name.hasPrefix(".") && !name.contains("/")
+    }
+
+    /// How a theme appears in the menu: "solarized-dark" becomes "Solarized Dark".
+    public static func title(_ name: String) -> String {
+        name.split(separator: "-").map { $0.prefix(1).uppercased() + $0.dropFirst() }.joined(separator: " ")
     }
 
     /// Names of the `.css` files in a folder, sorted.

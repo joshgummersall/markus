@@ -17,18 +17,24 @@ A theme is one CSS file in `~/.config/markus/themes/`. Its file name without `.c
 
 ## Variables
 
-Set all of these in `:root`. Set the colors again inside `@media (prefers-color-scheme: dark) { :root { … } }`.
+Set every color in `:root`, as a hex value. Set them all again inside `@media (prefers-color-scheme: dark) { :root { … } }`.
+
+| Variable | Use |
+|---|---|
+| `--bg`, `--fg` | Page and text |
+| `--muted` | Quotes, footnotes and other quiet text |
+| `--link`, `--accent` | Link text; link underlines and the line beside quotes |
+| `--border`, `--selection` | Rules and table lines; selected text |
+| `--code-bg` | Code background: close to `--bg`, but visible |
+| `--hl-comment`, `--hl-keyword`, `--hl-string`, `--hl-number`, `--hl-function`, `--hl-type`, `--hl-variable` | Code colors |
+| `--hl-addition`, `--hl-deletion` | Diffs |
+
+Typography is optional, because `Resources/web/base.css` supplies it. Set it only if the user asks for different type or the source has a distinct one:
 
 | Variable | Use |
 |---|---|
 | `--font-body`, `--font-heading`, `--font-mono` | Font lists. End each with a system font, such as `ui-serif`, `system-ui` or `ui-monospace`. |
 | `--font-size`, `--line-height`, `--content-width` | `16px` to `19px`; `1.5` to `1.75`; a width that gives about 60 to 75 characters in a line |
-| `--bg`, `--fg` | Page and text |
-| `--muted` | Quotes, footnotes and other quiet text |
-| `--link`, `--border`, `--selection` | Links, rules and table lines, selected text |
-| `--code-bg` | Code background: close to `--bg`, but visible |
-| `--hl-comment`, `--hl-keyword`, `--hl-string`, `--hl-number`, `--hl-function`, `--hl-type`, `--hl-variable` | Code colors |
-| `--hl-addition`, `--hl-deletion` | Diffs |
 
 After the variables, a theme may add ordinary CSS rules. Content is inside `<article>`. Keep these rules few. Web fonts and other remote resources do not load.
 
@@ -38,7 +44,7 @@ After the variables, a theme may add ordinary CSS rules. Content is inside `<art
 |---|---|
 | background, foreground, selection background | `--bg`, `--fg`, `--selection` |
 | bright black (8) | `--muted`, `--hl-comment` |
-| blue (4) | `--link`, `--hl-function` |
+| blue (4) | `--link`, `--accent`, `--hl-function` |
 | magenta (5) | `--hl-keyword` |
 | green (2) | `--hl-string`, `--hl-addition` |
 | yellow (3) | `--hl-type` |

@@ -116,6 +116,30 @@ final class Page: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         await call("return markus.scrollToAnchor(anchor)", ["anchor": anchor]) as? Bool ?? false
     }
 
+    func scroll(lines: Int) async { await call("markus.scrollLines(count)", ["count": lines]) }
+    func scroll(halfPages: Int) async { await call("markus.scrollHalfPages(count)", ["count": halfPages]) }
+
+    /// These return the position they left, or nil if the page did not move.
+    func scrollToEdge(bottom: Bool) async -> Double? {
+        await call("return markus.scrollToEdge(bottom)", ["bottom": bottom]) as? Double
+    }
+
+    func scroll(headings: Int) async -> Double? {
+        await call("return markus.scrollToHeading(count)", ["count": headings]) as? Double
+    }
+
+    /// Returns false if no link is visible.
+    func showHints(background: Bool) async -> Bool {
+        await call("return markus.showHints(background)", ["background": background]) as? Bool ?? false
+    }
+
+    /// Returns false if no hints are on screen.
+    func typeHint(_ key: String) async -> Bool {
+        await call("return markus.typeHint(key)", ["key": key]) as? Bool ?? false
+    }
+
+    func hideHints() async { await call("markus.hideHints()") }
+
     // MARK: Events
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
