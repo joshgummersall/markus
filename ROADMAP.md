@@ -17,6 +17,5 @@ Deferred from the first version, in no fixed order.
 - **Rex block.** Show a document inside Rex as a block, once Rex has an API for it. `MarkusCore` and `Page` do not depend on Markus's windows or tabs, so they are the parts to reuse.
 
 ## Distribution
-- **Homebrew.** Start with a personal tap that builds from source. It needs only the Command Line Tools.
-- **Signing and notarization.** Needed for a prebuilt download. Requires a paid Apple developer account.
+- **Signing and notarization.** Would let macOS remember folder access between versions. Requires a paid Apple developer account.
 - **Older macOS versions and Intel Macs.** Markus currently needs macOS 27 and is tested only on Apple silicon.

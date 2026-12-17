@@ -10,17 +10,14 @@ A fast, native Mac app for reading Markdown.
 
 ## Install
 
-Needs macOS 27 on Apple silicon and the Xcode Command Line Tools (`xcode-select --install`). There is no prebuilt download yet.
+Needs macOS 27 on Apple silicon.
 
 ```sh
-git clone https://github.com/joshgummersall/markus.git
-cd markus
-scripts/install.sh
+brew install --cask joshgummersall/markus/markus
+markus --make-default   # optional: open Markdown files in Markus by default
 ```
 
-This builds Markus, copies it to `/Applications`, makes it the default app for Markdown files, and links the `markus` command into `~/.local/bin`. Set `MARKUS_BIN` to use another folder, and make sure the folder is on your `PATH`.
-
-To update, quit Markus, then run `git pull` and `scripts/install.sh`. To uninstall, delete `/Applications/Markus.app` and `~/.local/bin/markus`.
+To update, run `brew upgrade --cask markus`. If you installed Markus another way before, add `--force` to the first command to replace it.
 
 Markus looks best with iA's free fonts. Without them it uses IBM Plex Mono or SF Mono.
 
@@ -94,7 +91,10 @@ ln -s "$PWD/.claude/skills/markus-theme" ~/.claude/skills/
 
 ## Develop
 
+Needs the Xcode Command Line Tools (`xcode-select --install`).
+
 ```sh
+scripts/install.sh      # builds, installs to /Applications and ~/.local/bin, and sets the default app
 scripts/build.sh        # builds dist/Markus.app
 scripts/test.sh         # runs the tests
 scripts/test-launch.sh  # checks that each kind of launch shows a window
@@ -109,6 +109,8 @@ scripts/benchmark.sh    # measures the targets below
 | Open a 1 MB file | 1000 ms | 985 ms |
 
 Medians of 10 runs in December 2026 on an Apple silicon Mac. Opening a tab misses its target: most of the time goes to AppKit adding the native tab, and to loading iA's fonts.
+
+To release, set `VERSION`, commit, and push a matching tag such as `v0.2.0`. GitHub Actions builds the app, publishes it, and updates the [Homebrew tap](https://github.com/joshgummersall/homebrew-markus).
 
 `Sources/MarkusCore` holds everything that works without a window. `Sources/Markus` is the AppKit app. `Resources/web` is the page that shows a document. See [ROADMAP.md](ROADMAP.md) for what is next.
 

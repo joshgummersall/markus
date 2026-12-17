@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions: {}
+
+jobs:
+  ci:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - run: scripts/test.sh
+
+      - run: scripts/build.sh
+
+      - name: check the built-in themes
+        run: |
+          for theme in Resources/themes/*.css; do
+            echo "$theme"
+            python3 .claude/skills/markus-theme/check.py "$theme"
+          done
