@@ -34,7 +34,7 @@ public struct KeyReader {
         ("gg  G", "Top, bottom"),
         ("]]  [[", "Next, previous heading"),
         ("H  L", "Back, forward"),
-        ("f  F", "Follow a link, in a background tab"),
+        ("f  F", "Follow a link, in a background tab (or f, then shift)"),
         ("/  n  N", "Find, next match, previous match"),
         ("gt  gT", "Next, previous tab"),
         ("3gt", "Go to tab 3"),

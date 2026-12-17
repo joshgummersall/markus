@@ -45,7 +45,7 @@ Vim-style keys also work. Press `?` to see them in the app.
 | `j` `k`, `ctrl+d` `ctrl+u` | Scroll a step, half a page |
 | `gg` `G`, `]]` `[[` | Top and bottom, next and previous heading |
 | `H` `L` | Back, forward |
-| `f` `F` | Follow a link by typing its label, in a background tab |
+| `f` `F` | Follow a link by typing its label, in a background tab. After `f`, Shift with the label also opens a background tab |
 | `/` `n` `N` | Find, next, previous |
 | `gt` `gT`, `3gt` | Next and previous tab, go to tab 3 |
 | `x` `X` | Close the tab, reopen a closed tab |
