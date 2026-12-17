@@ -38,10 +38,12 @@ public enum LinkAction: Equatable, Sendable {
     /// command or visit an address, so those are listed and refused.
     private static func isSafeToOpen(_ file: URL, type: UTType?) -> Bool {
         let refused: Set = [
-            "command", "tool", "terminal", "webloc", "inetloc", "fileloc", "url", "workflow", "mobileconfig",
+            "command", "tool", "terminal", "webloc", "inetloc", "fileloc", "url", "workflow",
             "provisionprofile", "jnlp", "m3u", "m3u8", "pls", "asx", "wpl", "xspf",
         ]
-        guard let type, !refused.contains(file.pathExtension.lowercased()),
+        // Configuration profiles have several file extensions.
+        let profiles: Set = ["com.apple.mobileconfig", "com.apple.configprofile"]
+        guard let type, !refused.contains(file.pathExtension.lowercased()), !profiles.contains(type.identifier),
               !FileManager.default.isExecutableFile(atPath: file.path)
         else { return false }
         let runnable: [UTType] = [.executable, .script, .application, .propertyList, .playlist]

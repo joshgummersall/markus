@@ -26,7 +26,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     func applicationWillFinishLaunching(_ notification: Notification) {
         _ = RecentFiles()
-        Page.prepareSpare(css: settings.themeCSS)
+        Page.prepareSpare(css: settings.themeCSS, remoteImages: settings.config.remoteImages)
         applyAppearance()
         watchMouseButtons()
         watchKeys()

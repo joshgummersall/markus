@@ -135,7 +135,7 @@ final class TemporaryFolder {
 
     @Test func revealsAnythingThatCouldRun() throws {
         for name in ["a.command", "a.sh", "a.py", "a.terminal", "a.webloc", "a.fileloc", "a.pkg", "a.unknown",
-                     "a.jnlp", "a.provisionprofile", "a.m3u", "a.m3u8", "a.pls"] {
+                     "a.jnlp", "a.provisionprofile", "a.mobileconfig", "a.mobile", "a.configprofile", "a.m3u", "a.m3u8", "a.pls"] {
             let file = try folder.write(name)
             #expect(LinkAction(file) == .reveal(file), "\(name)")
         }
@@ -295,6 +295,8 @@ final class TemporaryFolder {
         "a { background: \\75 \\72 \\6c(//e.com) }", "a { background: -webkit-image-set('https://e.com' 1x) }",
         "a { background: im\\61ge-set('https://e.com' 1x) }", "@import url(https://e.com);",
         "a { background: url(data:image/png;base64,AA), url(https://e.com) }", "a { background: src('https://e.com') }",
+        "a { background: u\\72\r\nl(//e.com) }", "a { background: u\\72\rl(//e.com) }", "a { background: u\\72\u{C}l(//e.com) }",
+        "a { background: image-se\\74\r\n('https://e.com' 1x) }",
     ])
     func findsThemesThatLoadResources(_ css: String) {
         #expect(Theme.loadsResources(css))

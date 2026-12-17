@@ -39,6 +39,8 @@ final class Toast: NSVisualEffectView {
 
     func show(_ message: String) {
         hiding?.cancel()
+        // Parts of a message can come from a document. Very long text is slow to lay out.
+        let message = String(message.unicodeScalars.prefix(300))
         label.stringValue = message
         isHidden = false
         fade(to: 1, duration: 0.12)

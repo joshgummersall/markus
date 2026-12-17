@@ -110,6 +110,8 @@ public enum Theme {
 
     private static func withoutEscapes(_ css: String) -> String {
         var result = String.UnicodeScalarView()
+        // CSS reads each of these as one line break, which matters after an escape.
+        let css = css.replacing(/\r\n|\r|\f/.matchingSemantics(.unicodeScalar), with: "\n")
         var rest = css.unicodeScalars[...]
         while let scalar = rest.popFirst() {
             guard scalar == "\\" else {

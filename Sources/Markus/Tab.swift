@@ -168,7 +168,7 @@ final class Tab: NSObject, NSWindowDelegate {
     /// Starts the web view. Restored tabs wait for this until they are first shown.
     private func activate() {
         guard page == nil, place != nil else { return }
-        let page = Page.take(css: app.settings.themeCSS)
+        let page = Page.take(css: app.settings.themeCSS, remoteImages: remoteImages)
         self.page = page
         page.onEvent = { [weak self] event in self?.handle(event) }
         showInStack(page.webView)

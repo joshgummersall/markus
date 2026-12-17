@@ -11,7 +11,7 @@ final class PageHarness: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
     private var loaded: CheckedContinuation<Void, Never>?
     private(set) var messages: [[String: Any]] = []
 
-    init(width: Double = 800) async throws {
+    init(width: Double = 800, remoteImages: Bool = true) async throws {
         let web = URL(filePath: #filePath).appending(path: "../../../Resources/web").standardizedFileURL
         let configuration = WKWebViewConfiguration()
         configuration.defaultWebpagePreferences.allowsContentJavaScript = false
@@ -24,7 +24,8 @@ final class PageHarness: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
         super.init()
         configuration.userContentController.add(self, contentWorld: world, name: "markus")
         webView.navigationDelegate = self
-        let shell = try String(contentsOf: web.appending(path: "page.html"), encoding: .utf8)
+        let shell = PageShell.html(
+            try String(contentsOf: web.appending(path: "page.html"), encoding: .utf8), css: "", remoteImages: remoteImages)
         await withCheckedContinuation {
             loaded = $0
             webView.loadHTMLString(shell, baseURL: nil)
@@ -52,6 +53,7 @@ final class PageHarness: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
             ["html": Renderer.markdown(markdown), "remoteImages": remoteImages, "isNew": isNew]) as? [[String: Any]] ?? []
     }
 
+    @discardableResult
     func content() async throws -> String {
         try await run("return document.querySelector('article').innerHTML") as? String ?? ""
     }
@@ -317,6 +319,62 @@ final class PageHarness: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
         let copied = page.messages.filter { $0["type"] as? String == "copy" }.map { $0["text"] as? String }
         #expect(copied == [shown])
         #expect(shown?.hasPrefix("one\ntwo") == true)
+    }
+
+    @Test(arguments: ["<rp><code>hidden</code></rp>", "<details><summary></summary><code>hidden</code></details>"])
+    func copiesTheBlockOnScreen(_ decoy: String) async throws {
+        let page = try await PageHarness()
+        try await page.render("<pre>\(decoy)<code>shown</code></pre>")
+        try await page.run("document.querySelector('button.markus-copy').click()")
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(page.messages.filter { $0["type"] as? String == "copy" }.map { $0["text"] as? String } == ["shown"])
+    }
+
+    @Test(arguments: [true, false])
+    func refusesWebAddressesWithoutRemoteImages(_ remoteImages: Bool) async throws {
+        let page = try await PageHarness(remoteImages: remoteImages)
+        let refused = try await page.run("""
+            let refused = false;
+            document.addEventListener("securitypolicyviolation", () => { refused = true; });
+            const style = document.createElement("style");
+            style.textContent = "body { background: url(http://127.0.0.1:9/x) }";
+            document.head.append(style);
+            await new Promise((done) => setTimeout(done, 300));
+            return refused;
+            """) as? Bool
+        #expect(refused == !remoteImages)
+    }
+
+    @Test func keepsLabelTextShort() async throws {
+        let page = try await PageHarness()
+        let long = String(repeating: "\u{202E}\u{0628}", count: 50_000)
+        let headings = try await page.render("<h1>Notes<rp>\(long)</rp></h1>\n\n<a href=\"\(long)\" title=\"\(long)\">link</a>")
+        let title = try #require(headings.first?["title"] as? String)
+        let anchor = try #require(headings.first?["anchor"] as? String)
+        #expect(title.hasPrefix("Notes") && title.utf16.count <= 300)
+        #expect(anchor.hasPrefix("notes") && anchor.utf16.count <= 300)
+        #expect(try await page.run("return document.querySelector('a').title.length") as? Int == 300)
+        try await page.run("document.querySelector('a').dispatchEvent(new MouseEvent('mouseover', { bubbles: true }))")
+        try await Task.sleep(for: .milliseconds(100))
+        let address = try #require(page.messages.last { $0["type"] as? String == "hover" }?["href"] as? String)
+        #expect(address.utf16.count == 2_000)
+    }
+
+    @Test func stopsHighlightingThatTakesTooLong() async throws {
+        let page = try await PageHarness()
+        let block = "```java\n" + String(repeating: "$", count: 9_990) + "\n```\n\n"
+        let start = ContinuousClock.now
+        try await page.render(String(repeating: block, count: 60))
+        try await Task.sleep(for: .milliseconds(300))
+        try await page.content() // Waits until the page is idle.
+        #expect(ContinuousClock.now - start < .seconds(10))
+
+        // The next render starts again.
+        try await page.render("```swift\nlet a = 1\n```", isNew: true)
+        for _ in 0..<100 where try await !page.content().contains("hljs-keyword") {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        #expect(try await page.content().contains("hljs-keyword"))
     }
 
     @Test func doesNotHighlightHugeBlocks() async throws {

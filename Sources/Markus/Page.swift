@@ -29,22 +29,25 @@ final class Page: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     private static let world = PageWorld.shared
     private static let shell = resource("page.html").replacing("/*BASE*/", with: resource("base.css"))
     private static let scripts = [resource("highlight.js"), resource("page.js")]
+    private var css: String
+    private var remoteImages: Bool
+    private var loading: WKNavigation?
     private var isLoaded = false
     private var waiting: [CheckedContinuation<Void, Never>] = []
 
     // Creating a web view is the slowest part of opening a tab, so one is always kept ready.
     private static var spare: Page?
 
-    static func prepareSpare(css: String) {
-        spare = spare ?? Page(css: css)
+    static func prepareSpare(css: String, remoteImages: Bool) {
+        spare = spare ?? Page(css: css, remoteImages: remoteImages)
     }
 
-    static func take(css: String) -> Page {
-        let page = spare ?? Page(css: css)
+    static func take(css: String, remoteImages: Bool) -> Page {
+        let page = spare ?? Page(css: css, remoteImages: remoteImages)
         spare = nil
         Task {
             try? await Task.sleep(for: .milliseconds(400))
-            prepareSpare(css: css)
+            prepareSpare(css: css, remoteImages: remoteImages)
         }
         return page
     }
@@ -57,7 +60,9 @@ final class Page: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         return text
     }
 
-    private init(css: String) {
+    private init(css: String, remoteImages: Bool) {
+        self.css = css
+        self.remoteImages = remoteImages
         let configuration = WKWebViewConfiguration()
         // Blocks every script in the document. The app's own scripts use a separate world.
         configuration.defaultWebpagePreferences.allowsContentJavaScript = false
@@ -72,17 +77,13 @@ final class Page: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         configuration.userContentController.add(WeakHandler(self), contentWorld: Self.world, name: "markus")
         webView.navigationDelegate = self
         webView.underPageBackgroundColor = .clear
-        load(css: css)
+        load()
     }
 
-    private func load(css: String) {
+    private func load() {
         isLoaded = false
-        webView.loadHTMLString(Self.shell.replacing("/*THEME*/", with: Self.styleText(css)), baseURL: nil)
-    }
-
-    /// Keeps a theme from closing the <style> element early.
-    private static func styleText(_ css: String) -> String {
-        css.replacing("</", with: "<\\/")
+        loading = webView.loadHTMLString(
+            PageShell.html(Self.shell, css: css, remoteImages: remoteImages), baseURL: nil)
     }
 
     // MARK: Commands
@@ -101,6 +102,11 @@ final class Page: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     }
 
     func render(_ html: String, base: URL, remoteImages: Bool, isNew: Bool) async -> [Heading] {
+        if remoteImages != self.remoteImages {
+            // A page cannot change its policy, so this needs a new one.
+            self.remoteImages = remoteImages
+            load()
+        }
         let result = await call(
             "return markus.render(html, { base, remoteImages, isNew })",
             ["html": html, "base": base.absoluteString, "remoteImages": remoteImages, "isNew": isNew])
@@ -112,7 +118,11 @@ final class Page: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         }
     }
 
-    func setTheme(_ css: String) async { await call("markus.setTheme(css)", ["css": css]) }
+    func setTheme(_ css: String) async {
+        self.css = css
+        await call("markus.setTheme(css)", ["css": css])
+    }
+
     func scroll(to y: Double) async { await call("markus.scrollTo(y)", ["y": y]) }
     func painted() async { await call("await markus.painted()") }
 
@@ -185,13 +195,15 @@ final class Page: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        guard navigation === loading else { return }
         isLoaded = true
         waiting.forEach { $0.resume() }
         waiting = []
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-        load(css: "")
+        css = ""
+        load()
         onEvent(.crashed)
     }
 }

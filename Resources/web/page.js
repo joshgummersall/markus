@@ -6,6 +6,21 @@ const markus = (() => {
   const post = (type, body = {}) =>
     window.webkit.messageHandlers.markus.postMessage({ type, ...body });
 
+  // The app shows some text from the document in its own labels. macOS takes a time that grows with
+  // the square of the length to lay out some scripts, so that text must be short.
+  const LABEL_LIMIT = 300;
+  const ADDRESS_LIMIT = 2_000;
+
+  // Reads only as much text as it needs, because nested elements can repeat a long text many times.
+  function shortText(element) {
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    let text = "";
+    while (text.length < LABEL_LIMIT && walker.nextNode()) {
+      text = (text + walker.currentNode.data).trimStart().slice(0, LABEL_LIMIT);
+    }
+    return text.trim();
+  }
+
   // ---- Sanitizing ----
 
   // Removed with their contents. Any other tag that is not allowed is replaced by its contents.
@@ -55,6 +70,8 @@ const markus = (() => {
       } else if (name === "class") {
         // The app's own parts use these names.
         element.className = value.split(/\s+/).filter((part) => !part.startsWith("markus-")).join(" ");
+      } else if (name === "title") {
+        element.title = value.slice(0, LABEL_LIMIT);
       } else if (name === "href") {
         const url = value.startsWith("#") ? value : resolve(value, options.base)?.href;
         if (url && /^(#|https?:|mailto:|file:)/i.test(url)) element.setAttribute("href", url);
@@ -91,7 +108,7 @@ const markus = (() => {
   function addAnchors(root) {
     const used = new Map();
     for (const heading of root.querySelectorAll("h1, h2, h3, h4, h5, h6")) {
-      const slug = heading.textContent.trim().toLowerCase()
+      const slug = shortText(heading).toLowerCase()
         .replace(/[^\p{L}\p{M}\p{N}\p{Pc}\- ]/gu, "").replace(/ /g, "-");
       let count = used.get(slug) ?? 0;
       let id = count ? `${slug}-${count}` : slug;
@@ -103,7 +120,7 @@ const markus = (() => {
   }
 
   const headings = () => [...document.querySelectorAll("[data-anchor]")].map((heading) => ({
-    level: Number(heading.localName[1]), title: heading.textContent.trim(), anchor: heading.dataset.anchor,
+    level: Number(heading.localName[1]), title: shortText(heading), anchor: heading.dataset.anchor,
   }));
 
   function findAnchor(anchor) {
@@ -116,6 +133,9 @@ const markus = (() => {
 
   // Some crafted blocks take highlight.js a time that grows with the square of their length.
   const HIGHLIGHT_LIMIT = 10_000;
+  // Many such blocks together could still keep the page busy, so each render has a time limit.
+  const HIGHLIGHT_TIME = 2_000; // Milliseconds
+  let highlightTime = 0;
 
   // Highlights a block only when it is near the screen, which keeps long documents fast.
   const highlighter = new IntersectionObserver((entries) => {
@@ -125,7 +145,10 @@ const markus = (() => {
       highlighter.unobserve(target);
       const language = /(?:^|\s)language-([^\s]+)/.exec(target.className)?.[1];
       if (!language || !hljs.getLanguage(language) || target.textContent.length > HIGHLIGHT_LIMIT) continue;
+      if (highlightTime > HIGHLIGHT_TIME) continue;
+      const start = performance.now();
       target.innerHTML = hljs.highlight(target.textContent, { language, ignoreIllegals: true }).value;
+      highlightTime += performance.now() - start;
       changed = true;
     }
     if (changed) refreshFind();
@@ -216,6 +239,7 @@ const markus = (() => {
   // `isNew` means a different document, so nothing on the page is worth keeping.
   function render(html, options) {
     hideHints();
+    highlightTime = 0;
     if (options.isNew) {
       document.querySelector("article").replaceChildren();
       shown = [];
@@ -514,7 +538,7 @@ const markus = (() => {
   document.addEventListener("click", (event) => {
     const button = event.target.closest?.(".markus-copy");
     if (!button) return followClick(event);
-    post("copy", { text: button.parentElement.querySelector("code").textContent });
+    post("copy", { text: button.parentElement.querySelector(":scope > pre > code").textContent });
     button.textContent = "Copied";
     setTimeout(() => { button.textContent = "Copy"; }, 1200);
   });
@@ -523,7 +547,10 @@ const markus = (() => {
   let hovered = "";
   document.addEventListener("mouseover", (event) => {
     const href = linkAt(event) ?? "";
-    if (href !== hovered) post("hover", { href: hovered = href });
+    if (href !== hovered) {
+      hovered = href;
+      post("hover", { href: href.slice(0, ADDRESS_LIMIT) });
+    }
   });
   document.documentElement.addEventListener("mouseleave", () => post("hover", { href: hovered = "" }));
 
