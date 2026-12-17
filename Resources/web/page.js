@@ -217,15 +217,14 @@ const markus = (() => {
     return headings();
   }
 
+  // Returns "missing", "stayed" or "moved".
   function scrollToAnchor(anchor) {
     const element = anchor === "" || anchor === "top" ? document.body : findAnchor(anchor);
-    if (!element) return false;
-    target = goal = null;
+    if (!element) return "missing";
     for (let parent = element.parentElement; parent; parent = parent.parentElement) {
       if (parent.localName === "details") parent.open = true;
     }
-    element.scrollIntoView();
-    return true;
+    return leap(() => element.scrollIntoView()) === null ? "stayed" : "moved";
   }
 
   function scrollTo(y) {

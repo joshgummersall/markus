@@ -112,8 +112,13 @@ final class Page: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     func scroll(to y: Double) async { await call("markus.scrollTo(y)", ["y": y]) }
     func painted() async { await call("await markus.painted()") }
 
-    func scroll(toAnchor anchor: String) async -> Bool {
-        await call("return markus.scrollToAnchor(anchor)", ["anchor": anchor]) as? Bool ?? false
+    enum AnchorResult: String {
+        case missing, stayed, moved
+    }
+
+    func scroll(toAnchor anchor: String) async -> AnchorResult {
+        let result = await call("return markus.scrollToAnchor(anchor)", ["anchor": anchor]) as? String
+        return result.flatMap(AnchorResult.init) ?? .missing
     }
 
     func scroll(lines: Int) async { await call("markus.scrollLines(count)", ["count": lines]) }

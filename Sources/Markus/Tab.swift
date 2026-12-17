@@ -301,7 +301,7 @@ final class Tab: NSObject, NSWindowDelegate {
 
     /// Follows a link to another document in this tab.
     private func visit(_ url: URL, anchor: String?) {
-        if url == place?.url {
+        if url.resolvingSymlinksInPath() == place?.url.resolvingSymlinksInPath() {
             if let anchor { jump(to: anchor) }
             return
         }
@@ -319,15 +319,16 @@ final class Tab: NSObject, NSWindowDelegate {
         }
         Task {
             let start = place
-            if await scroll(toAnchor: anchor), let start { remember(start) }
+            // Clicking a link to the current position is not a step in the history.
+            if await scroll(toAnchor: anchor) == .moved, let start { remember(start) }
         }
     }
 
     @discardableResult
-    private func scroll(toAnchor anchor: String) async -> Bool {
-        let found = await page?.scroll(toAnchor: anchor) ?? false
-        if !found { banner.flash("No heading named “\(anchor)”") }
-        return found
+    private func scroll(toAnchor anchor: String) async -> Page.AnchorResult {
+        let result = await page?.scroll(toAnchor: anchor) ?? .missing
+        if result == .missing { banner.flash("No heading named “\(anchor)”") }
+        return result
     }
 
     private func remember(_ start: Place? = nil) {
