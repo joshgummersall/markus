@@ -3,11 +3,11 @@
 set -eu
 cd "$(dirname "$0")/.."
 
-scripts/build.sh
 if pgrep -xq Markus; then
   echo "Quit Markus, then run this again." >&2
   exit 1
 fi
+scripts/build.sh
 rm -rf /Applications/Markus.app
 cp -R dist/Markus.app /Applications/
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f /Applications/Markus.app

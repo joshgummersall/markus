@@ -4,7 +4,7 @@ set -eu
 cd "$(dirname "$0")/.."
 app="$PWD/dist/Markus.app"
 work="$(cd "$(mktemp -d)" && pwd -P)"
-trap 'rm -rf "$work"' EXIT
+trap 'rm -rf "$work"; scripts/unregister-build.sh' EXIT
 for name in a b c d; do echo "# $name" > "$work/$name.md"; done
 cat > "$work/visible.swift" <<'SWIFT'
 import AppKit

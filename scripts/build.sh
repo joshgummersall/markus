@@ -11,4 +11,5 @@ cp "$(swift build -c release --show-bin-path)/Markus" "$app/Contents/MacOS/"
 cp -R Resources/web Resources/themes Resources/bin Resources/Markus.icns "$app/Contents/Resources/"
 sed "s/VERSION/$(cat VERSION)/" Resources/Info.plist > "$app/Contents/Info.plist"
 codesign --force --sign - "$app"
+scripts/unregister-build.sh
 echo "Built $app"
