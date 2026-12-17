@@ -10,13 +10,17 @@ A fast, native Mac app for reading Markdown.
 
 ## Install
 
-Needs macOS 27 and the Xcode Command Line Tools (`xcode-select --install`).
+Needs macOS 27 on Apple silicon and the Xcode Command Line Tools (`xcode-select --install`). There is no prebuilt download yet.
 
 ```sh
+git clone https://github.com/joshgummersall/markus.git
+cd markus
 scripts/install.sh
 ```
 
-This builds Markus, copies it to `/Applications`, makes it the default app for Markdown files, and links the `markus` command into `~/.local/bin`. Set `MARKUS_BIN` to use another folder.
+This builds Markus, copies it to `/Applications`, makes it the default app for Markdown files, and links the `markus` command into `~/.local/bin`. Set `MARKUS_BIN` to use another folder, and make sure the folder is on your `PATH`.
+
+To update, quit Markus, then run `git pull` and `scripts/install.sh`. To uninstall, delete `/Applications/Markus.app` and `~/.local/bin/markus`.
 
 Markus looks best with iA's free fonts. Without them it uses IBM Plex Mono or SF Mono.
 
