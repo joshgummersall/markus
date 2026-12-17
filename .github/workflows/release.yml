@@ -1,0 +1,55 @@
+name: Release
+
+# To release: set VERSION, commit, then push a tag with the same number, such as v0.2.0.
+on:
+  push:
+    tags: ['v*']
+
+permissions: {}
+
+jobs:
+  release:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: check that the tag matches VERSION
+        run: test "$GITHUB_REF_NAME" = "v$(cat VERSION)"
+
+      - run: scripts/test.sh
+
+      - run: scripts/build.sh
+
+      - name: package
+        run: |
+          codesign --verify --strict dist/Markus.app
+          ditto -c -k --keepParent dist/Markus.app "dist/Markus-$(cat VERSION).zip"
+
+      - name: publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" "dist/Markus-$(cat VERSION).zip" --generate-notes --verify-tag
+
+      # The host key is GitHub's published SSH key, from https://api.github.com/meta (ssh_keys).
+      - name: update the Homebrew tap
+        env:
+          HOMEBREW_TAP_DEPLOY_KEY: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
+        run: |
+          umask 077
+          mkdir -p ~/.ssh
+          printf '%s\n' "$HOMEBREW_TAP_DEPLOY_KEY" > ~/.ssh/homebrew-tap
+          echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > ~/.ssh/known_hosts
+          export GIT_SSH_COMMAND="ssh -i $HOME/.ssh/homebrew-tap -o IdentitiesOnly=yes"
+          git clone --depth 1 git@github.com:joshgummersall/homebrew-markus.git "$RUNNER_TEMP/tap"
+          mkdir -p "$RUNNER_TEMP/tap/Casks"
+          version="$(cat VERSION)"
+          scripts/cask.sh "$version" "$(shasum -a 256 "dist/Markus-$version.zip" | cut -d ' ' -f 1)" > "$RUNNER_TEMP/tap/Casks/markus.rb"
+          cd "$RUNNER_TEMP/tap"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Casks/markus.rb
+          git commit -m "markus $version"
+          git push
