@@ -52,8 +52,8 @@ final class OutlineController: NSViewController, NSTableViewDataSource, NSTableV
 
 /// The bar that appears for Find.
 final class FindBar: NSStackView, NSSearchFieldDelegate {
-    var onFind: (_ text: String, _ backwards: Bool) -> Void = { _, _ in }
-    var onClose: () -> Void = {}
+    var onFind: (_ text: String, _ step: Int) -> Void = { _, _ in }
+    var onClose: (_ keepsMatches: Bool) -> Void = { _ in }
     /// Vim style: Return accepts the search and goes back to the document.
     private var closesOnReturn = false
     let field = NSSearchField()
@@ -65,7 +65,7 @@ final class FindBar: NSStackView, NSSearchFieldDelegate {
         field.delegate = self
         field.widthAnchor.constraint(equalToConstant: 260).isActive = true
         status.textColor = .secondaryLabelColor
-        let done = NSButton(title: "Done", target: self, action: #selector(close))
+        let done = NSButton(title: "Done", target: self, action: #selector(close as () -> Void))
         edgeInsets = NSEdgeInsets(top: 6, left: 12, bottom: 6, right: 12)
         setViews([field], in: .leading)
         setViews([status, done], in: .trailing)
@@ -80,24 +80,34 @@ final class FindBar: NSStackView, NSSearchFieldDelegate {
         window?.makeFirstResponder(field)
     }
 
-    func report(found: Bool) {
-        status.stringValue = found || field.stringValue.isEmpty ? "" : "Not found"
+    func report(number: Int, total: Int) {
+        status.stringValue = if field.stringValue.isEmpty {
+            ""
+        } else {
+            total == 0 ? "Not found" : "\(number) of \(total)"
+        }
     }
 
-    @objc func close() {
+    @objc func close() { close(keepsMatches: false) }
+
+    private func close(keepsMatches: Bool) {
         isHidden = true
-        onClose()
+        onClose(keepsMatches)
     }
 
     func controlTextDidChange(_ notification: Notification) {
-        onFind(field.stringValue, false)
+        onFind(field.stringValue, 0)
     }
 
     func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
         switch selector {
         case #selector(NSResponder.insertNewline):
             // Typing has already moved to the first match.
-            closesOnReturn ? close() : onFind(field.stringValue, NSEvent.modifierFlags.contains(.shift))
+            if closesOnReturn {
+                close(keepsMatches: true)
+            } else {
+                onFind(field.stringValue, NSEvent.modifierFlags.contains(.shift) ? -1 : 1)
+            }
         case #selector(NSResponder.cancelOperation):
             close()
         default:

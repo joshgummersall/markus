@@ -40,6 +40,7 @@ final class Tab: NSObject, NSWindowDelegate {
 
     private var keys = KeyReader()
     private var showsHints = false
+    private var showsMatches = false
     /// A run of heading jumps is one step in the history.
     private var isSteppingHeadings = false
 
@@ -117,8 +118,11 @@ final class Tab: NSObject, NSWindowDelegate {
 
     private func makeFindBar() -> FindBar {
         let bar = FindBar()
-        bar.onFind = { [weak self] text, backwards in self?.find(text, backwards: backwards) }
-        bar.onClose = { [weak self] in self?.focusPage() }
+        bar.onFind = { [weak self] text, step in self?.find(text, step: step) }
+        bar.onClose = { [weak self] keepsMatches in
+            if !keepsMatches { self?.clearFind() }
+            self?.focusPage()
+        }
         stack.insertView(bar, at: 0, in: .top)
         bar.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
         return bar
@@ -367,19 +371,23 @@ final class Tab: NSObject, NSWindowDelegate {
         if page != nil { findBar.show(closesOnReturn: closesOnReturn) }
     }
 
-    func findNext(backwards: Bool) {
-        findBar.field.stringValue.isEmpty ? showFind() : find(findBar.field.stringValue, backwards: backwards)
+    func findNext(_ count: Int) {
+        findBar.field.stringValue.isEmpty ? showFind() : find(findBar.field.stringValue, step: count)
     }
 
-    private func find(_ text: String, backwards: Bool) {
-        guard let page, !text.isEmpty else { return findBar.report(found: true) }
-        let configuration = WKFindConfiguration()
-        configuration.backwards = backwards
-        page.webView.find(text, configuration: configuration) { [weak self] result in
-            guard let self else { return }
-            findBar.report(found: result.matchFound)
-            if findBar.isHidden, !result.matchFound { banner.flash("“\(text)” was not found") }
+    private func find(_ text: String, step: Int) {
+        guard let page else { return }
+        showsMatches = !text.isEmpty
+        Task {
+            let (number, total) = await page.find(text, step: step)
+            findBar.report(number: number, total: total)
+            if findBar.isHidden, total == 0 { banner.flash("“\(text)” was not found") }
         }
+    }
+
+    private func clearFind() {
+        showsMatches = false
+        Task { await page?.clearFind() }
     }
 
     private func copyPath() {
@@ -416,8 +424,13 @@ final class Tab: NSObject, NSWindowDelegate {
         }
         if key == "escape" {
             keys.reset()
-            guard stack.views.contains(where: { $0 is FindBar && !$0.isHidden }) else { return false }
-            findBar.close()
+            if stack.views.contains(where: { $0 is FindBar && !$0.isHidden }) {
+                findBar.close()
+            } else if showsMatches {
+                clearFind()
+            } else {
+                return false
+            }
             return true
         }
         switch keys.press(key) {
@@ -444,7 +457,7 @@ final class Tab: NSObject, NSWindowDelegate {
             for _ in 0..<min(abs(count), backward.count + forward.count) { count < 0 ? goBack() : goForward() }
         case .find: showFind(closesOnReturn: true)
         case .findNext(let count):
-            for _ in 0..<min(abs(count), 100) { findNext(backwards: count < 0) }
+            findNext(count)
         case .hints(let background):
             showsHints = page != nil
             Task {

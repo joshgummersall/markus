@@ -133,6 +133,14 @@ final class Page: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         await call("return markus.scrollToHeading(count)", ["count": headings]) as? Double
     }
 
+    /// Finds text and moves by `step` matches. Returns the number of the current match and the total.
+    func find(_ text: String, step: Int) async -> (number: Int, total: Int) {
+        let result = await call("return markus.find(text, step)", ["text": text, "step": step]) as? [String: Int]
+        return (result?["number"] ?? 0, result?["total"] ?? 0)
+    }
+
+    func clearFind() async { await call("markus.clearFind()") }
+
     /// Returns false if no link is visible.
     func showHints(background: Bool) async -> Bool {
         await call("return markus.showHints(background)", ["background": background]) as? Bool ?? false

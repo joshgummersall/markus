@@ -58,6 +58,8 @@ pre.plain { padding: 0; white-space: pre-wrap; background: none; }
 .markus-copy { position: absolute; top: 8px; right: 8px; padding: 3px 9px; font: 12px system-ui; color: var(--muted); background: var(--bg); border: 1px solid var(--border); border-radius: 6px; opacity: 0; }
 .markus-code:hover .markus-copy { opacity: 1; }
 
+::highlight(markus-match) { background-color: var(--selection); }
+::highlight(markus-current) { color: #1f1f1f; background-color: #ffd84d; }
 .markus-hint { position: fixed; z-index: 1; padding: 1px 4px; font: 600 11px/1.4 var(--font-mono); text-transform: uppercase; color: var(--bg); background: var(--fg); border-radius: 4px; }
 .markus-hint[hidden] { display: none; }
 

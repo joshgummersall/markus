@@ -110,13 +110,16 @@ const markus = (() => {
 
   // Highlights a block only when it is near the screen, which keeps long documents fast.
   const highlighter = new IntersectionObserver((entries) => {
+    let changed = false;
     for (const { isIntersecting, target } of entries) {
       if (!isIntersecting) continue;
       highlighter.unobserve(target);
       const language = /(?:^|\s)language-([^\s]+)/.exec(target.className)?.[1];
       if (!language || !hljs.getLanguage(language) || target.textContent.length > 200_000) continue;
       target.innerHTML = hljs.highlight(target.textContent, { language, ignoreIllegals: true }).value;
+      changed = true;
     }
+    if (changed) refreshFind();
   }, { rootMargin: "1000px" });
 
   function decorate(block) {
@@ -203,6 +206,7 @@ const markus = (() => {
     if (options.isNew) {
       document.querySelector("article").replaceChildren();
       shown = [];
+      clearFind();
       target = goal = null;
       clearTimeout(scrollTimer);
       scrollTimer = 0;
@@ -212,6 +216,7 @@ const markus = (() => {
     const visible = shown.filter(({ node }) => node.getBoundingClientRect().bottom > 0).slice(0, 50)
       .map(({ node }) => ({ node, top: node.getBoundingClientRect().top }));
     update(next);
+    refreshFind();
     const anchor = y > 0 && visible.find(({ node }) => node.isConnected);
     window.scrollTo(0, anchor ? window.scrollY + anchor.node.getBoundingClientRect().top - anchor.top : y);
     return headings();
@@ -285,6 +290,100 @@ const markus = (() => {
       : all.filter((h) => h.getBoundingClientRect().top < 14).reverse();
     const heading = candidates[Math.min(Math.abs(count), candidates.length) - 1];
     return heading ? leap(() => heading.scrollIntoView()) : null;
+  }
+
+  // ---- Find ----
+
+  const BLOCKS = "p, li, h1, h2, h3, h4, h5, h6, pre, td, th, dt, dd, summary, blockquote, div, article";
+  let search = null; // { text, ranges, index }
+
+  function findRanges(text) {
+    const walker = document.createTreeWalker(document.querySelector("article"), NodeFilter.SHOW_TEXT,
+      (node) => node.parentElement.closest(".markus-copy") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT);
+    const pieces = []; // Text nodes, and where each starts in `all`.
+    let all = "";
+    let block = null;
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const nextBlock = node.parentElement.closest(BLOCKS);
+      if (nextBlock !== block) all += "\n"; // Keeps a match from running from one block into the next.
+      block = nextBlock;
+      pieces.push({ node, start: all.length });
+      const lower = node.data.toLowerCase();
+      // A few letters change length in lower case, which would shift every later match.
+      all += lower.length === node.length ? lower : node.data;
+    }
+    const ranges = [];
+    const wanted = text.toLowerCase();
+    let piece = 0;
+    const locate = (offset) => {
+      while (piece + 1 < pieces.length && pieces[piece + 1].start <= offset) piece++;
+      return [pieces[piece].node, offset - pieces[piece].start];
+    };
+    for (let at = all.indexOf(wanted); at >= 0; at = all.indexOf(wanted, at + wanted.length)) {
+      const range = document.createRange();
+      range.setStart(...locate(at));
+      const [node, offset] = locate(at + wanted.length - 1);
+      range.setEnd(node, offset + 1);
+      ranges.push(range);
+    }
+    return ranges;
+  }
+
+  function paintMatches() {
+    CSS.highlights.set("markus-match", new Highlight(...search.ranges));
+    const current = search.ranges[search.index];
+    const highlight = current ? new Highlight(current) : new Highlight();
+    highlight.priority = 1;
+    CSS.highlights.set("markus-current", highlight);
+  }
+
+  // Finds `text` and moves by `step` matches. A step of 0 starts from the current match, or from
+  // the top of the screen. Returns the number of the current match and the total.
+  function find(text, step) {
+    if (!text) {
+      clearFind();
+      return { number: 0, total: 0 };
+    }
+    const old = search?.ranges?.[search.index];
+    const isSame = search?.text === text && old !== undefined;
+    const ranges = isSame ? search.ranges : findRanges(text);
+    let index = isSame ? search.index : -1;
+    if (!isSame && ranges.length) {
+      const isNext = old
+        ? (range) => range.compareBoundaryPoints(Range.START_TO_START, old) >= 0
+        : (range) => range.getBoundingClientRect().top >= 0;
+      index = Math.max(0, ranges.findIndex(isNext));
+      // The match that was just chosen is the first step forward.
+      if (step > 0 && !old) step--;
+    }
+    if (ranges.length) index = (((index + step) % ranges.length) + ranges.length) % ranges.length;
+    search = { text, ranges, index };
+    paintMatches();
+    if (ranges.length) reveal(ranges[index]);
+    return { number: index + 1, total: ranges.length };
+  }
+
+  function reveal(range) {
+    for (let parent = range.startContainer.parentElement; parent; parent = parent.parentElement) {
+      if (parent.localName === "details") parent.open = true;
+    }
+    const { top, bottom } = range.getBoundingClientRect();
+    if (top >= 40 && bottom <= window.innerHeight - 40) return;
+    goal = target = null;
+    window.scrollBy(0, top - window.innerHeight / 3);
+  }
+
+  // Call after the page's text nodes change.
+  function refreshFind() {
+    if (!search) return;
+    search.ranges = findRanges(search.text);
+    search.index = Math.min(search.index, search.ranges.length - 1);
+    paintMatches();
+  }
+
+  function clearFind() {
+    search = null;
+    CSS.highlights.clear();
   }
 
   // ---- Link hints ----
@@ -394,12 +493,12 @@ const markus = (() => {
   for (const type of ["wheel", "keydown", "mousedown"]) {
     document.addEventListener(type, () => { target = goal = null; }, { passive: true });
   }
-  document.addEventListener("mousedown", hideHints);
+  document.addEventListener("mousedown", () => { hideHints(); clearFind(); });
   window.addEventListener("resize", hideHints);
 
   return {
     render, scrollToAnchor, scrollTo, scrollLines, scrollHalfPages, scrollToEdge, scrollToHeading,
-    showHints, typeHint, hideHints,
+    showHints, typeHint, hideHints, find, clearFind,
     setTheme: (css) => { document.getElementById("theme").textContent = css; },
     painted: () => new Promise((done) => {
       requestAnimationFrame(() => requestAnimationFrame(done));

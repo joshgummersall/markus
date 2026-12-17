@@ -244,8 +244,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     }
 
     @objc func showFind(_ sender: Any?) { currentTab?.showFind() }
-    @objc func findNext(_ sender: Any?) { currentTab?.findNext(backwards: false) }
-    @objc func findPrevious(_ sender: Any?) { currentTab?.findNext(backwards: true) }
+    @objc func findNext(_ sender: Any?) { currentTab?.findNext(1) }
+    @objc func findPrevious(_ sender: Any?) { currentTab?.findNext(-1) }
     @objc func goBack(_ sender: Any?) { currentTab?.goBack() }
     @objc func goForward(_ sender: Any?) { currentTab?.goForward() }
 

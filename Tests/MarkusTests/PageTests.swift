@@ -205,4 +205,29 @@ final class PageHarness: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
             })
         }
     }
+
+    @Test func findsTextAndClearsTheHighlight() async throws {
+        let page = try await PageHarness()
+        try await page.render("One **tw**o\n\nTWO\n\ntw\n\no\n\n```swift\nlet two = 2\n```\n\n" + String(repeating: "x\n\n", count: 200) + "last two")
+        func find(_ text: String, _ step: Int) async throws -> [String: Int]? {
+            try await page.run("return markus.find(text, step)", ["text": text, "step": step]) as? [String: Int]
+        }
+        // Matches cross formatting and ignore case, but do not join separate paragraphs.
+        #expect(try await find("two", 0) == ["number": 1, "total": 4])
+        #expect(try await find("two", 1) == ["number": 2, "total": 4])
+        #expect(try await find("two", -2) == ["number": 4, "total": 4])
+        #expect(try await page.run("return scrollY") as? Double ?? 0 > 500)
+        #expect(try await find("two", 1) == ["number": 1, "total": 4])
+        #expect(try await page.run("return CSS.highlights.get('markus-match').size") as? Int == 4)
+
+        // An edit keeps the search and updates the matches.
+        try await page.render("two two")
+        #expect(try await page.run("return CSS.highlights.get('markus-match').size") as? Int == 2)
+        #expect(try await find("absent", 0) == ["number": 0, "total": 0])
+        _ = try await find("two", 0)
+        try await page.run("document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))")
+        #expect(try await page.run("return CSS.highlights.size") as? Int == 0)
+        // After clearing, the next match is the first one on screen.
+        #expect(try await find("two", 1) == ["number": 1, "total": 2])
+    }
 }
