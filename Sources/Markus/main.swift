@@ -4,7 +4,8 @@ if CommandLine.arguments.contains("--make-default") {
     // Used by scripts/install.sh.
     Task {
         do {
-            for type in AppDelegate.markdownTypes {
+            for type in AppDelegate.markdownTypes
+            where NSWorkspace.shared.urlForApplication(toOpen: type)?.path != Bundle.main.bundleURL.path {
                 try await NSWorkspace.shared.setDefaultApplication(at: Bundle.main.bundleURL, toOpen: type)
             }
             exit(0)

@@ -12,6 +12,9 @@ Deferred from the first version, in no fixed order.
 - **Print and PDF export.** Needs print styles and good page breaks.
 - **Editing.** Markus is read-only for now. Editing would add unsaved changes, undo and save conflicts.
 
+## Integration
+- **Rex block.** Show a document inside Rex as a block, once Rex has an API for it. `MarkusCore` and `Page` do not depend on Markus's windows or tabs, so they are the parts to reuse.
+
 ## Distribution
 - **Homebrew.** Start with a personal tap that builds from source. It needs only the Command Line Tools.
 - **Signing and notarization.** Needed for a prebuilt download. Requires a paid Apple developer account.

@@ -69,9 +69,10 @@ ln -s "$PWD/.claude/skills/markus-theme" ~/.claude/skills/
 ## Develop
 
 ```sh
-scripts/build.sh      # builds dist/Markus.app
-scripts/test.sh       # runs the tests
-scripts/benchmark.sh  # measures the targets below
+scripts/build.sh        # builds dist/Markus.app
+scripts/test.sh         # runs the tests
+scripts/test-launch.sh  # checks that each kind of launch shows a window
+scripts/benchmark.sh    # measures the targets below
 ```
 
 | Action | Target | Median |

@@ -35,7 +35,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         restore(Session.load(from: Paths.session))
         open(openAtLaunch)
         if tabs.isEmpty { show(Tab(app: self, place: nil)) }
-        for group in windowGroups() { group.selected.makeKeyAndOrderFront(nil) }
         NSApp.activate()
         Benchmark.startIfRequested(app: self)
     }
@@ -111,8 +110,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     private func select(_ tab: Tab) {
         tab.window.tabGroup?.selectedWindow = tab.window
-        // At launch, windows appear together once every tab is in place.
-        if NSApp.isRunning, hasLaunched { tab.window.makeKeyAndOrderFront(nil) }
+        tab.window.makeKeyAndOrderFront(nil)
     }
 
     func closed(_ tab: Tab) {
@@ -169,15 +167,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private func restore(_ session: Session) {
         for saved in session.windows {
             let restored = saved.tabs.map { Tab(app: self, place: Place(url: URL(filePath: $0.path), scroll: $0.scroll)) }
-            guard let first = restored.first else { continue }
-            first.window.setFrame(from: saved.frame)
-            for (previous, tab) in zip(restored, restored.dropFirst()) {
-                previous.window.addTabbedWindow(tab.window, ordered: .above)
-            }
+            guard !restored.isEmpty else { continue }
             tabs += restored
-            if restored.indices.contains(saved.selected) {
-                first.window.tabGroup?.selectedWindow = restored[saved.selected].window
-            }
+            let index = restored.indices.contains(saved.selected) ? saved.selected : 0
+            let selected = restored[index].window
+            selected.setFrame(from: saved.frame)
+            // Show the window before adding tabs. macOS never shows a tab group that was
+            // put together off screen.
+            selected.makeKeyAndOrderFront(nil)
+            for tab in restored[..<index] { selected.addTabbedWindow(tab.window, ordered: .below) }
+            for tab in restored[(index + 1)...].reversed() { selected.addTabbedWindow(tab.window, ordered: .above) }
         }
     }
 
