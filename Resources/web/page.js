@@ -427,14 +427,15 @@ const markus = (() => {
     return true;
   }
 
-  // Shift opens the link in a background tab. Returns false if no hints are on screen, so the key keeps its usual meaning.
+  // Shift on any letter opens the link in a background tab. Returns false if no hints are on screen, so the key keeps its usual meaning.
   function typeHint(key) {
     if (!hints) return false;
     const typed = hints.typed + key.toLowerCase();
+    hints.background ||= key !== key.toLowerCase();
     const { links, background, layer } = hints;
     if (links.has(typed)) {
       hideHints();
-      follow(links.get(typed).getAttribute("href"), background || key !== key.toLowerCase());
+      follow(links.get(typed).getAttribute("href"), background);
     } else if ([...links.keys()].some((label) => label.startsWith(typed))) {
       hints.typed = typed;
       for (const tag of layer.children) tag.hidden = !tag.textContent.startsWith(typed);

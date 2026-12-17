@@ -194,7 +194,11 @@ final class PageHarness: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
         #expect(page.messages.contains { $0["href"] as? String == "https://e.com/17" && $0["background"] as? Bool == true })
         #expect(try await page.run("return document.querySelectorAll('.markus-hint').length") as? Int == 0)
 
-        // Without Shift the link opens here; with Shift it opens in a background tab.
+        // Without Shift the link opens here; with Shift on any letter it opens in a background tab.
+        try await page.run("markus.showHints(false)")
+        try await page.run("return markus.typeHint(key)", ["key": labels[5].prefix(1).uppercased()])
+        try await page.run("return markus.typeHint(key)", ["key": String(labels[5].suffix(1))])
+        #expect(page.messages.contains { $0["href"] as? String == "https://e.com/5" && $0["background"] as? Bool == true })
         for (index, shift) in [(3, false), (4, true)] {
             try await page.run("markus.showHints(false)")
             for key in labels[index] {
