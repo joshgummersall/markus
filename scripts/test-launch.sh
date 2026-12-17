@@ -47,4 +47,5 @@ check "open two files"                0 ""      "a b*"       "$work/a.md" "$work
 check "restore several tabs"          1 "a b c" "a b* c"
 check "restore, open a new file"      0 "a"     "a d*"       "$work/d.md"
 check "restore, open a restored file" 0 "a b c" "a b c*"     "$work/c.md"
+check "restore, open an earlier tab"    1 "a b"   "a* b"       "$work/a.md"
 exit "$failures"

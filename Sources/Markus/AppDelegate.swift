@@ -104,13 +104,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         } else if !tab.window.setFrameUsingName(Self.frameName) {
             tab.window.center()
         }
-        if !background { select(tab) }
-        saveSessionSoon()
+        background ? saveSessionSoon() : select(tab)
     }
 
     private func select(_ tab: Tab) {
         tab.window.tabGroup?.selectedWindow = tab.window
         tab.window.makeKeyAndOrderFront(nil)
+        saveSessionSoon()
     }
 
     func closed(_ tab: Tab) {
