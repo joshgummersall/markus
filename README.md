@@ -33,6 +33,7 @@ Open files from Finder, by dropping them on the window, with ⌘O, or with `mark
 | Back, forward | ⌘[ and ⌘], or the mouse's back and forward buttons |
 | Open a link in a background tab | ⌘-click or middle-click |
 | Reopen a closed tab | ⇧⌘T |
+| New window | ⌘N, or drag a tab out |
 | Go to a tab | ⌘1 to ⌘9 |
 | Find, next, previous | ⌘F, ⌘G, ⇧⌘G |
 | Show or hide the outline | ⌘B |

@@ -105,10 +105,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         if let neighbor {
             neighbor.window.addTabbedWindow(tab.window, ordered: .above)
             if neighbor.place == nil { neighbor.window.close() }
-        } else if !tab.window.setFrameUsingName(Self.frameName) {
-            tab.window.center()
+        } else {
+            placeNewWindow(tab.window)
+            showSeparately(tab.window)
         }
         background ? saveSessionSoon() : select(tab)
+    }
+
+    private func placeNewWindow(_ window: NSWindow) {
+        if let front = currentTab?.window, front !== window {
+            window.setFrame(front.frame.offsetBy(dx: 28, dy: -28), display: false)
+        } else if !window.setFrameUsingName(Self.frameName) {
+            window.center()
+        }
+    }
+
+    /// Shows a window on its own. Otherwise macOS adds it to the front window as a tab.
+    private func showSeparately(_ window: NSWindow) {
+        window.tabbingMode = .disallowed
+        window.makeKeyAndOrderFront(nil)
+        window.tabbingMode = .preferred
     }
 
     private func select(_ tab: Tab) {
@@ -178,7 +194,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             selected.setFrame(from: saved.frame)
             // Show the window before adding tabs. macOS never shows a tab group that was
             // put together off screen.
-            selected.makeKeyAndOrderFront(nil)
+            showSeparately(selected)
             for tab in restored[..<index] { selected.addTabbedWindow(tab.window, ordered: .below) }
             for tab in restored[(index + 1)...].reversed() { selected.addTabbedWindow(tab.window, ordered: .above) }
             selected.tabGroup?.selectedWindow = selected
@@ -193,6 +209,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         panel.allowedContentTypes = Self.markdownTypes + [.plainText]
         if panel.runModal() == .OK { open(panel.urls) }
     }
+
+    @objc func newWindow(_ sender: Any?) { show(Tab(app: self, place: nil)) }
 
     @objc func openRecent(_ sender: NSMenuItem) {
         if let url = sender.representedObject as? URL { open(url) }

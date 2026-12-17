@@ -25,6 +25,7 @@ extension AppDelegate: NSMenuDelegate {
             item("Quit Markus", #selector(NSApplication.terminate), "q"),
         ])
         add("File", [
+            item("New Window", #selector(newWindow), "n"),
             item("Open…", #selector(openDocument), "o"), submenu(Self.recentMenu), .separator(),
             item("Open in Editor", #selector(openInEditor), "e"), .separator(),
             item("Close Tab", #selector(NSWindow.performClose), "w"),
