@@ -6,6 +6,10 @@ case "$1" in
   -h|--help)
     echo "Usage: markus [FILE...]"
     echo "       markus --make-default   Open Markdown files in Markus by default"
+    echo "       markus --version        Show the version"
+    exit 0 ;;
+  --version)
+    echo "markus $(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")"
     exit 0 ;;
   --make-default)
     exec "$app/Contents/MacOS/Markus" --make-default ;;

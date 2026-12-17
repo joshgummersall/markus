@@ -22,6 +22,9 @@ jobs:
 
       - run: scripts/build.sh
 
+      - name: check the version
+        run: test "$(dist/Markus.app/Contents/Resources/bin/markus --version)" = "markus $(cat VERSION)"
+
       - name: check the built-in themes
         run: |
           for theme in Resources/themes/*.css; do
