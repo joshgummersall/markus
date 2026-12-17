@@ -123,15 +123,8 @@ final class Page: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
 
     func scroll(lines: Int) async { await call("markus.scrollLines(count)", ["count": lines]) }
     func scroll(halfPages: Int) async { await call("markus.scrollHalfPages(count)", ["count": halfPages]) }
-
-    /// These return the position they left, or nil if the page did not move.
-    func scrollToEdge(bottom: Bool) async -> Double? {
-        await call("return markus.scrollToEdge(bottom)", ["bottom": bottom]) as? Double
-    }
-
-    func scroll(headings: Int) async -> Double? {
-        await call("return markus.scrollToHeading(count)", ["count": headings]) as? Double
-    }
+    func scroll(headings: Int) async { await call("markus.scrollToHeading(count)", ["count": headings]) }
+    func scrollToEdge(bottom: Bool) async { await call("markus.scrollToEdge(bottom)", ["bottom": bottom]) }
 
     /// Finds text and moves by `step` matches. Returns the number of the current match and the total.
     func find(_ text: String, step: Int) async -> (number: Int, total: Int) {

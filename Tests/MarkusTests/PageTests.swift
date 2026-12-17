@@ -167,16 +167,16 @@ final class PageHarness: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
         func top() async throws -> String? {
             try await page.run("return [...document.querySelectorAll('h1')].find((h) => Math.abs(h.getBoundingClientRect().top - 16) < 3)?.textContent") as? String
         }
-        #expect(try await page.run("return markus.scrollToHeading(1)") is Double)
-        #expect(try await page.run("return markus.scrollToHeading(1)") is Double)
+        #expect(try await page.run("return markus.scrollToHeading(1)") as? Bool == true)
+        #expect(try await page.run("return markus.scrollToHeading(1)") as? Bool == true)
         let here = try await top()
         try await page.run("markus.scrollToHeading(-1)")
         let previous = try await top()
         #expect(here != nil && previous != nil && here! > previous!)
         try await page.run("markus.scrollToEdge(true)")
         #expect(try await page.run("return Math.abs(scrollY + innerHeight - document.documentElement.scrollHeight) < 2") as? Bool == true)
-        #expect(try await page.run("return markus.scrollToEdge(false)") is Double)
-        #expect(try await page.run("return markus.scrollToEdge(false) === null") as? Bool == true)
+        #expect(try await page.run("return markus.scrollToEdge(false)") as? Bool == true)
+        #expect(try await page.run("return markus.scrollToEdge(false)") as? Bool == false)
     }
 
     @Test func followsLinkHints() async throws {

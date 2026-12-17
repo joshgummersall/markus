@@ -229,7 +229,7 @@ const markus = (() => {
     for (let parent = element.parentElement; parent; parent = parent.parentElement) {
       if (parent.localName === "details") parent.open = true;
     }
-    return leap(() => element.scrollIntoView()) === null ? "stayed" : "moved";
+    return leap(() => element.scrollIntoView()) ? "moved" : "stayed";
   }
 
   function scrollTo(y) {
@@ -271,12 +271,12 @@ const markus = (() => {
   const scrollLines = (count) => glide(count * 60);
   const scrollHalfPages = (count) => glide(count * window.innerHeight / 2);
 
-  // These return the position they left, or null if the page did not move.
+  // Returns whether the page moved.
   function leap(move) {
     const start = window.scrollY;
     goal = target = null;
     move();
-    return window.scrollY === start ? null : start;
+    return window.scrollY !== start;
   }
 
   const scrollToEdge = (isBottom) =>
@@ -289,7 +289,7 @@ const markus = (() => {
       ? all.filter((h) => h.getBoundingClientRect().top > 18)
       : all.filter((h) => h.getBoundingClientRect().top < 14).reverse();
     const heading = candidates[Math.min(Math.abs(count), candidates.length) - 1];
-    return heading ? leap(() => heading.scrollIntoView()) : null;
+    return heading !== undefined && leap(() => heading.scrollIntoView());
   }
 
   // ---- Find ----

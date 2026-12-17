@@ -41,8 +41,6 @@ final class Tab: NSObject, NSWindowDelegate {
     private var keys = KeyReader()
     private var showsHints = false
     private var showsMatches = false
-    /// A run of heading jumps is one step in the history.
-    private var isSteppingHeadings = false
 
     /// Called after a render reaches the screen. Used only by the benchmark.
     var onPaint: (() -> Void)?
@@ -443,16 +441,12 @@ final class Tab: NSObject, NSWindowDelegate {
     }
 
     private func run(_ command: KeyCommand) {
-        let wasSteppingHeadings = isSteppingHeadings
-        isSteppingHeadings = false
         switch command {
         case .scroll(let lines): Task { await page?.scroll(lines: lines) }
         case .halfPage(let count): Task { await page?.scroll(halfPages: count) }
-        case .top: leap { await $0.scrollToEdge(bottom: false) }
-        case .bottom: leap { await $0.scrollToEdge(bottom: true) }
-        case .heading(let count):
-            isSteppingHeadings = true
-            leap(remembers: !wasSteppingHeadings) { await $0.scroll(headings: count) }
+        case .top: Task { await page?.scrollToEdge(bottom: false) }
+        case .bottom: Task { await page?.scrollToEdge(bottom: true) }
+        case .heading(let count): Task { await page?.scroll(headings: count) }
         case .history(let count):
             for _ in 0..<min(abs(count), backward.count + forward.count) { count < 0 ? goBack() : goForward() }
         case .find: showFind(closesOnReturn: true)
@@ -473,14 +467,6 @@ final class Tab: NSObject, NSWindowDelegate {
         case .reopenTab: app.reopenClosedTab(nil)
         case .switchTab(let count): app.switchTab(by: count)
         case .goToTab(let number): app.goToTab(number)
-        }
-    }
-
-    /// Moves within the document and adds the starting position to the history.
-    private func leap(remembers: Bool = true, _ move: @escaping (Page) async -> Double?) {
-        guard let page, let url = place?.url, shownData != nil else { return }
-        Task {
-            if let start = await move(page), remembers { remember(Place(url: url, scroll: start)) }
         }
     }
 
