@@ -41,6 +41,8 @@ Open files from Finder, by dropping them on the window, with ⌘O (recent files)
 | Find an open file by name or folder | ⌘P |
 | Find, next, previous | ⌘F, ⌘G, ⇧⌘G |
 | Show or hide the outline | ⌘B |
+| Choose a theme | ⌘T |
+| Switch between light and dark | ⇧⌘A |
 | Open in your editor | ⌘E |
 
 Vim-style keys also work. Press `?`, or choose Help > Keyboard Shortcuts, to see every shortcut in the app.
@@ -67,7 +69,7 @@ The first time you open each new version, macOS asks again whether Markus may re
 ⌘, opens `~/.config/markus/config.toml` in your editor, and creates it the first time. Saved changes apply immediately.
 
 ```toml
-theme = "writer"        # or "tokyo-night", "tokyo-night-storm", "tokyo-night-moon"
+theme = "writer"        # or "tokyo-night", or the name of your own theme
 appearance = "system"   # or "light", "dark"
 zoom = 1.0
 editor = "default"      # or an app name, such as "VimR"
@@ -79,7 +81,7 @@ Markus never edits this file, so it is safe to keep in chezmoi or another dotfil
 
 ## Themes
 
-Markus comes with Writer, modeled on iA Writer, and three styles of Tokyo Night. Choose one in View > Theme.
+Markus comes with Writer, modeled on iA Writer, and Tokyo Night. Press ⌘T to try them. To keep one, set `theme` in the settings file.
 
 To add your own, put a `.css` file in `~/.config/markus/themes/`. Start from [writer.css](Resources/themes/writer.css). A theme needs only colors; the typography comes from [base.css](Resources/web/base.css) unless the theme changes it. Markus does not load a theme that uses `url()` for anything but `data:`, because such a theme could send details of your documents to a server.
 

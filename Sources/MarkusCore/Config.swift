@@ -67,7 +67,7 @@ public struct Config: Equatable, Sendable {
         # Markus settings. Saved changes apply immediately.
         # Markus never edits this file. Menu choices last until you quit.
 
-        # "writer", "tokyo-night", "tokyo-night-storm", "tokyo-night-moon",
+        # "writer", "tokyo-night",
         # or the name of a file in themes/ without ".css"
         theme = "writer"
 

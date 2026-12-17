@@ -269,7 +269,7 @@ final class TemporaryFolder {
 
 @Suite struct FinderTests {
     private let files = ["/work/api/README.md", "/work/notes/plan.md", "/work/web/README.md", "/work/plan/ideas.md"]
-        .map { URL(filePath: $0) }
+        .map { Finder.Choice(file: URL(filePath: $0)) }
 
     @Test func listsEverythingWithoutAQuery() {
         #expect(Finder.search("", in: files) == [0, 1, 2, 3])
@@ -310,7 +310,7 @@ final class TemporaryFolder {
     @Test func builtInThemesLoadNothing() throws {
         let folder = URL(filePath: #filePath).appending(path: "../../../Resources/themes").standardizedFileURL
         let names = Theme.names(in: folder)
-        #expect(names.count == 4)
+        #expect(names == ["tokyo-night", "writer"])
         for name in names {
             let css = try String(contentsOf: folder.appending(path: name + ".css"), encoding: .utf8)
             #expect(!Theme.loadsResources(css), "\(name)")

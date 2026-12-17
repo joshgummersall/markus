@@ -122,15 +122,14 @@ struct Notice {
     var button: (title: String, action: () -> Void)?
 }
 
-/// A one-line notice above the document. A lasting notice stays until its cause is gone.
+/// A one-line notice above the document. It stays until its cause is gone.
 final class Banner: NSStackView {
-    var lasting: Notice? {
+    var notice: Notice? {
         didSet { refresh() }
     }
 
     private let label = NSTextField(labelWithString: "")
     private let button = NSButton(title: "", target: nil, action: #selector(pressed))
-    private var brief: Task<Void, Never>?
 
     init() {
         super.init(frame: .zero)
@@ -150,27 +149,13 @@ final class Banner: NSStackView {
         bounds.fill()
     }
 
-    func flash(_ message: String) {
-        brief?.cancel()
-        label.stringValue = message
-        button.isHidden = true
-        isHidden = false
-        brief = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(3))
-            guard !Task.isCancelled else { return }
-            self?.brief = nil
-            self?.refresh()
-        }
-    }
-
-    @objc private func pressed() { lasting?.button?.action() }
+    @objc private func pressed() { notice?.button?.action() }
 
     private func refresh() {
-        guard brief == nil else { return }
-        label.stringValue = lasting?.text ?? ""
-        button.title = lasting?.button?.title ?? ""
-        button.isHidden = lasting?.button == nil
-        isHidden = lasting == nil
+        label.stringValue = notice?.text ?? ""
+        button.title = notice?.button?.title ?? ""
+        button.isHidden = notice?.button == nil
+        isHidden = notice == nil
     }
 }
 

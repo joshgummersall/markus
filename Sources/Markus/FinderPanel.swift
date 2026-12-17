@@ -1,24 +1,32 @@
 import AppKit
 import MarkusCore
 
-/// Finds a file in a list by name or folder. It closes when the user chooses a file or goes elsewhere.
+/// Finds something in a list by name. It closes when the user chooses or goes elsewhere.
 final class FinderPanel: FloatingPanel, NSSearchFieldDelegate, NSTableViewDataSource, NSTableViewDelegate {
-    private let files: [URL]
+    /// Gets the index of each choice that the user moves to.
+    var onPreview: (Int) -> Void = { _ in }
+    /// Runs if the panel closes without a choice.
+    var onCancel: () -> Void = {}
+
+    private let choices: [Finder.Choice]
     private let onChoose: (Int) -> Void
     private let onBrowse: (() -> Void)?
     private var matches: [Int]
+    private var isDone = false
     private let field = NSSearchField()
     private let table = NSTableView()
 
-    private static let rowHeight = 40.0
     private static let visibleRows = 8
 
-    /// `onChoose` gets the index of the chosen file. With `onBrowse`, the panel has a Browse button.
-    init(title: String, files: [URL], onBrowse: (() -> Void)? = nil, onChoose: @escaping (Int) -> Void) {
-        self.files = files
+    /// `onChoose` gets the index of the choice. With `onBrowse`, the panel has a Browse button.
+    init(
+        title: String, choices: [Finder.Choice], selected: Int = 0, onBrowse: (() -> Void)? = nil,
+        onChoose: @escaping (Int) -> Void
+    ) {
+        self.choices = choices
         self.onChoose = onChoose
         self.onBrowse = onBrowse
-        matches = Array(files.indices)
+        matches = Array(choices.indices)
         super.init(title: title)
 
         field.placeholderString = title
@@ -29,7 +37,7 @@ final class FinderPanel: FloatingPanel, NSSearchFieldDelegate, NSTableViewDataSo
         table.headerView = nil
         table.style = .inset
         table.backgroundColor = .clear
-        table.rowHeight = Self.rowHeight
+        table.rowHeight = choices.allSatisfy(\.detail.isEmpty) ? 30 : 40
         table.intercellSpacing.height = 0
         table.refusesFirstResponder = true
         table.allowsEmptySelection = true
@@ -48,7 +56,7 @@ final class FinderPanel: FloatingPanel, NSSearchFieldDelegate, NSTableViewDataSo
             view.translatesAutoresizingMaskIntoConstraints = false
             content.addSubview(view)
         }
-        let rows = min(files.count, Self.visibleRows)
+        let rows = min(choices.count, Self.visibleRows)
         NSLayoutConstraint.activate([
             content.widthAnchor.constraint(equalToConstant: 560),
             field.topAnchor.constraint(equalTo: content.topAnchor, constant: 14),
@@ -58,7 +66,7 @@ final class FinderPanel: FloatingPanel, NSSearchFieldDelegate, NSTableViewDataSo
             scroll.leadingAnchor.constraint(equalTo: content.leadingAnchor),
             scroll.trailingAnchor.constraint(equalTo: content.trailingAnchor),
             // The inset style adds space above and below the rows.
-            scroll.heightAnchor.constraint(equalToConstant: Double(rows) * Self.rowHeight + 20),
+            scroll.heightAnchor.constraint(equalToConstant: Double(rows) * table.rowHeight + 20),
         ])
         if onBrowse != nil {
             let browse = NSButton(title: "Browse…  ⇧⌘O", target: self, action: #selector(browse))
@@ -74,12 +82,20 @@ final class FinderPanel: FloatingPanel, NSSearchFieldDelegate, NSTableViewDataSo
         }
         contentView = content
         setContentSize(content.fittingSize)
-        select(0)
+        select(selected)
     }
 
     override func show(over window: NSWindow) {
         super.show(over: window)
         makeFirstResponder(field)
+    }
+
+    override func close() {
+        if !isDone {
+            isDone = true
+            onCancel()
+        }
+        super.close()
     }
 
     private func select(_ row: Int) {
@@ -90,7 +106,13 @@ final class FinderPanel: FloatingPanel, NSSearchFieldDelegate, NSTableViewDataSo
 
     /// Moves the selection and wraps around.
     private func step(_ count: Int) {
-        if !matches.isEmpty { select((table.selectedRow + count + matches.count) % matches.count) }
+        guard !matches.isEmpty else { return }
+        select((table.selectedRow + count + matches.count) % matches.count)
+        preview()
+    }
+
+    private func preview() {
+        if matches.indices.contains(table.selectedRow) { onPreview(matches[table.selectedRow]) }
     }
 
     @objc private func browse() {
@@ -102,6 +124,7 @@ final class FinderPanel: FloatingPanel, NSSearchFieldDelegate, NSTableViewDataSo
 
     private func choose(_ row: Int) {
         guard matches.indices.contains(row) else { return }
+        isDone = true
         close()
         onChoose(matches[row])
     }
@@ -109,9 +132,10 @@ final class FinderPanel: FloatingPanel, NSSearchFieldDelegate, NSTableViewDataSo
     // MARK: Search field
 
     func controlTextDidChange(_ notification: Notification) {
-        matches = Finder.search(field.stringValue, in: files)
+        matches = Finder.search(field.stringValue, in: choices)
         table.reloadData()
         select(0)
+        preview()
     }
 
     func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
@@ -131,20 +155,20 @@ final class FinderPanel: FloatingPanel, NSSearchFieldDelegate, NSTableViewDataSo
     func numberOfRows(in tableView: NSTableView) -> Int { matches.count }
 
     func tableView(_ tableView: NSTableView, viewFor column: NSTableColumn?, row: Int) -> NSView? {
-        let file = files[matches[row]]
-        let name = NSTextField(labelWithString: file.lastPathComponent)
+        let choice = choices[matches[row]]
+        let name = NSTextField(labelWithString: choice.name)
         name.font = .systemFont(ofSize: 13, weight: .medium)
         name.lineBreakMode = .byTruncatingTail
-        let folder = NSTextField(labelWithString: Finder.folder(of: file))
-        folder.font = .systemFont(ofSize: 11)
-        folder.textColor = .secondaryLabelColor
-        folder.lineBreakMode = .byTruncatingMiddle
-        let stack = NSStackView(views: [name, folder])
+        let detail = NSTextField(labelWithString: choice.detail)
+        detail.font = .systemFont(ofSize: 11)
+        detail.textColor = .secondaryLabelColor
+        detail.lineBreakMode = .byTruncatingMiddle
+        let stack = NSStackView(views: choice.detail.isEmpty ? [name] : [name, detail])
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 1
         stack.translatesAutoresizingMaskIntoConstraints = false
-        for label in [name, folder] { label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal) }
+        for label in [name, detail] { label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal) }
         let cell = NSTableCellView()
         cell.addSubview(stack)
         NSLayoutConstraint.activate([

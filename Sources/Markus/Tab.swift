@@ -24,6 +24,7 @@ final class Tab: NSObject, NSWindowDelegate {
     private lazy var outlineItem = makeOutline()
     private lazy var findBar = makeFindBar()
     private let banner = Banner()
+    private let toast = Toast()
     private let destination = NSTextField(labelWithString: "")
     private let stack = NSStackView()
     private let content = DropView()
@@ -82,7 +83,7 @@ final class Tab: NSObject, NSWindowDelegate {
         destination.backgroundColor = .windowBackgroundColor
         destination.isHidden = true
         destination.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        for view in [stack, destination] {
+        for view in [stack, destination, toast] {
             view.translatesAutoresizingMaskIntoConstraints = false
             content.addSubview(view)
         }
@@ -91,6 +92,9 @@ final class Tab: NSObject, NSWindowDelegate {
             stack.bottomAnchor.constraint(equalTo: content.bottomAnchor),
             stack.leadingAnchor.constraint(equalTo: content.leadingAnchor),
             stack.trailingAnchor.constraint(equalTo: content.trailingAnchor),
+            toast.centerXAnchor.constraint(equalTo: content.centerXAnchor),
+            toast.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -40),
+            toast.widthAnchor.constraint(lessThanOrEqualTo: content.widthAnchor, constant: -40),
             destination.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 6),
             destination.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -6),
             destination.trailingAnchor.constraint(lessThanOrEqualTo: content.trailingAnchor, constant: -6),
@@ -265,7 +269,7 @@ final class Tab: NSObject, NSWindowDelegate {
     }
 
     private func refreshBanner() {
-        banner.lasting = fileProblem ?? app.settings.problem.map { Notice(text: $0) }
+        banner.notice = fileProblem ?? app.settings.problem.map { Notice(text: $0) }
     }
 
     func retryIfBlocked() {
@@ -310,8 +314,8 @@ final class Tab: NSObject, NSWindowDelegate {
                 visit(file, anchor: anchor)
             }
         case .reveal(let file): NSWorkspace.shared.activateFileViewerSelecting([file])
-        case .missing(let name): banner.flash("File not found: \(name)")
-        case .blocked(let scheme): banner.flash("Markus does not open “\(scheme)” links")
+        case .missing(let name): toast.show("File not found: \(name)")
+        case .blocked(let scheme): toast.show("Markus does not open “\(scheme)” links")
         }
     }
 
@@ -359,7 +363,7 @@ final class Tab: NSObject, NSWindowDelegate {
     @discardableResult
     private func scroll(toAnchor anchor: String) async -> Page.AnchorResult {
         let result = await page?.scroll(toAnchor: anchor) ?? .missing
-        if result == .missing { banner.flash("No heading named “\(anchor)”") }
+        if result == .missing { toast.show("No heading named “\(anchor)”") }
         return result
     }
 
@@ -395,6 +399,8 @@ final class Tab: NSObject, NSWindowDelegate {
 
     // MARK: Commands
 
+    func showToast(_ message: String) { toast.show(message) }
+
     func showFind(closesOnReturn: Bool = false) {
         if page != nil { findBar.show(closesOnReturn: closesOnReturn) }
     }
@@ -409,7 +415,7 @@ final class Tab: NSObject, NSWindowDelegate {
         Task {
             let (number, total) = await page.find(text, step: step)
             findBar.report(number: number, total: total)
-            if findBar.isHidden, total == 0 { banner.flash("“\(text)” was not found") }
+            if findBar.isHidden, total == 0 { toast.show("“\(text)” was not found") }
         }
     }
 
@@ -421,7 +427,7 @@ final class Tab: NSObject, NSWindowDelegate {
     private func copyPath() {
         guard let path = place?.url.path else { return }
         copy(path)
-        banner.flash("Copied \(path)")
+        toast.show("Copied \(path)")
     }
 
     private func copy(_ text: String) {
@@ -483,7 +489,7 @@ final class Tab: NSObject, NSWindowDelegate {
             Task {
                 if await page?.showHints(background: background) != true {
                     showsHints = false
-                    banner.flash("No links on screen")
+                    toast.show("No links on screen")
                 }
             }
         case .copyPath: copyPath()

@@ -225,7 +225,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             + recent.filter { $0.resolvingSymlinksInPath() == current }
         guard !files.isEmpty, currentTab != nil else { return openDocument(sender) }
         let browse = { [weak self] in self?.openDocument(nil) ?? () }
-        show(FinderPanel(title: "Open recent file", files: files, onBrowse: browse) { [weak self] index in
+        show(FinderPanel(title: "Open recent file", choices: files.map(Finder.Choice.init(file:)), onBrowse: browse) { [weak self] index in
             self?.open(files[index])
         })
     }
@@ -335,7 +335,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         let others = tabs.filter { $0 !== current }.sorted { $0.lastUsed > $1.lastUsed }
         let choices = (others + [current]).compactMap { tab in tab.place.map { (tab: tab, url: $0.url) } }
         guard !choices.isEmpty else { return }
-        show(FinderPanel(title: "Go to open file", files: choices.map(\.url)) { [weak self] index in self?.select(choices[index].tab) })
+        show(FinderPanel(title: "Go to open file", choices: choices.map { Finder.Choice(file: $0.url) }) { [weak self] index in self?.select(choices[index].tab) })
     }
 
     @objc func showKeys(_ sender: Any?) { show(HelpPanel()) }
@@ -359,14 +359,45 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         settings.override { $0.zoom = min(max($0.zoom * factor, range.lowerBound), range.upperBound) }
     }
 
+    /// Shows each theme as the user moves through the list. Closing the list without a choice
+    /// brings back the theme from before.
+    @objc func showThemes(_ sender: Any?) {
+        let names = settings.themeNames
+        let original = settings.config.theme
+        let use = { [weak self] (name: String) in
+            if name != self?.settings.config.theme { self?.settings.override { $0.theme = name } }
+        }
+        let picker = FinderPanel(
+            title: "Choose theme", choices: names.map { Finder.Choice(name: Theme.title($0)) },
+            selected: names.firstIndex(of: original) ?? 0
+        ) { use(names[$0]) }
+        picker.onPreview = { use(names[$0]) }
+        picker.onCancel = { use(original) }
+        show(picker)
+    }
+
     @objc func chooseTheme(_ sender: NSMenuItem) {
         guard let name = sender.representedObject as? String else { return }
         settings.override { $0.theme = name }
     }
 
+    /// Switches between light and dark. If the result is what macOS uses now, Markus follows macOS again.
+    @objc func switchAppearance(_ sender: Any?) {
+        let isDark = NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        let systemIsDark = UserDefaults.standard.string(forKey: "AppleInterfaceStyle") == "Dark"
+        use(isDark != systemIsDark ? .system : isDark ? .light : .dark)
+    }
+
+    private func use(_ appearance: Appearance) {
+        settings.override { $0.appearance = appearance }
+        let isDark = NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        let look = isDark ? "Dark" : "Light"
+        currentTab?.showToast(appearance == .system ? "Match System (\(look))" : look)
+    }
+
     @objc func chooseAppearance(_ sender: NSMenuItem) {
         guard let value = sender.representedObject as? String, let choice = Appearance(rawValue: value) else { return }
-        settings.override { $0.appearance = choice }
+        use(choice)
     }
 
     @objc func selectTab(_ sender: NSMenuItem) {
