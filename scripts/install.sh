@@ -11,9 +11,11 @@ fi
 rm -rf /Applications/Markus.app
 cp -R dist/Markus.app /Applications/
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f /Applications/Markus.app
-/Applications/Markus.app/Contents/MacOS/Markus --make-default
 
 bin="${MARKUS_BIN:-$HOME/.local/bin}"
 mkdir -p "$bin"
 ln -sf /Applications/Markus.app/Contents/Resources/bin/markus "$bin/markus"
 echo "Installed /Applications/Markus.app and $bin/markus"
+
+echo "macOS may now ask you to confirm Markus as the default app for Markdown."
+/Applications/Markus.app/Contents/MacOS/Markus --make-default
