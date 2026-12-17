@@ -39,11 +39,12 @@ public enum LinkAction: Equatable, Sendable {
     private static func isSafeToOpen(_ file: URL, type: UTType?) -> Bool {
         let refused: Set = [
             "command", "tool", "terminal", "webloc", "inetloc", "fileloc", "url", "workflow", "mobileconfig",
+            "provisionprofile", "jnlp", "m3u", "m3u8", "pls", "asx", "wpl", "xspf",
         ]
         guard let type, !refused.contains(file.pathExtension.lowercased()),
               !FileManager.default.isExecutableFile(atPath: file.path)
         else { return false }
-        let runnable: [UTType] = [.executable, .script, .application, .propertyList]
+        let runnable: [UTType] = [.executable, .script, .application, .propertyList, .playlist]
         let documents: [UTType] = [.text, .image, .pdf, .audiovisualContent, .spreadsheet, .presentation, .epub]
         return !runnable.contains(where: type.conforms) && documents.contains(where: type.conforms)
     }

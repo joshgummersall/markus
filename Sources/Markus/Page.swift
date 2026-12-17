@@ -26,7 +26,7 @@ final class Page: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         didSet { if let color = webView.underPageBackgroundColor { onEvent(.background(color)) } }
     }
 
-    private static let world = WKContentWorld.world(name: "markus")
+    private static let world = PageWorld.shared
     private static let shell = resource("page.html").replacing("/*BASE*/", with: resource("base.css"))
     private static let scripts = [resource("highlight.js"), resource("page.js")]
     private var isLoaded = false

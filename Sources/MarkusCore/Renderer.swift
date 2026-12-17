@@ -15,7 +15,8 @@ public enum Renderer {
 
     public static func markdown(_ text: String) -> String {
         _ = registerExtensions
-        let options = CMARK_OPT_UNSAFE | CMARK_OPT_FOOTNOTES
+        // Footnotes stay off until swift-cmark fixes a crash in them. See ROADMAP.md.
+        let options = CMARK_OPT_UNSAFE
         guard let parser = cmark_parser_new(options) else { return "" }
         defer { cmark_parser_free(parser) }
         for name in ["table", "strikethrough", "autolink", "tasklist"] {

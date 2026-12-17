@@ -7,7 +7,7 @@ import WebKit
 @MainActor
 final class PageHarness: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
     let webView: WKWebView
-    private let world = WKContentWorld.world(name: "markus")
+    private let world = PageWorld.shared
     private var loaded: CheckedContinuation<Void, Never>?
     private(set) var messages: [[String: Any]] = []
 
@@ -248,5 +248,84 @@ final class PageHarness: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
         try await Task.sleep(for: .milliseconds(100))
         let top = try await page.run("return document.querySelectorAll('p')[30].getBoundingClientRect().top") as? Double
         #expect(abs(top ?? 999) < 3)
+    }
+
+    // MARK: Attacks
+
+    /// Named form controls once replaced `document.body` and its children, so that HTML skipped the sanitizer.
+    @Test func namedElementsCannotSkipTheSanitizer() async throws {
+        let page = try await PageHarness()
+        try await page.render("""
+            <form name="body" id="f"><p>hi</p></form>
+            <fieldset form="f" name="childNodes"><style>p { color: red }</style><input type="password"><img src="https://e.com/a.png"></fieldset>
+            <fieldset form="f" name="childNodes"><p>second</p></fieldset>
+            """, remoteImages: false)
+        let html = try await page.content()
+        for text in ["<style", "password", "e.com", "<fieldset", "name="] {
+            #expect(!html.contains(text), "\(text) survived")
+        }
+        #expect(html.contains("second"))
+    }
+
+    @Test(arguments: ["querySelector", "body", "getElementById", "documentElement", "createElement"])
+    func namedElementsCannotBlockTheNextDocument(_ name: String) async throws {
+        let page = try await PageHarness()
+        try await page.render("<img name=\"\(name)\" src=\"x.png\">\n\nuntrusted")
+        try await page.render("# Trusted", isNew: true)
+        let html = try await page.content()
+        #expect(html.contains("Trusted"))
+        #expect(!html.contains("untrusted"))
+    }
+
+    @Test(arguments: [
+        "x.png 1x,https://e.com/a.png 2x", "x.png 1x ,https://e.com/a.png 2x", "x.png,\thttps://e.com/a.png",
+        "x.png 1x https://e.com/a.png", "x.png (,https://e.com/a.png 1x", "https://e.com/a.png",
+    ])
+    func imageSetsObeyTheRemoteImageSetting(_ set: String) async throws {
+        let page = try await PageHarness()
+        try await page.render("<img alt=\"a\" srcset=\"\(set)\">", remoteImages: false)
+        // A file name may contain the text of an address, so look at what WebKit would load.
+        let source = try await page.run("""
+            const image = document.querySelector("img");
+            await new Promise((done) => setTimeout(done, 50));
+            return image.currentSrc + " " + (image.getAttribute("srcset") ?? "");
+            """) as? String ?? "failed"
+        #expect(source.firstMatch(of: /(^|[\s,])https?:/) == nil, "\(source)")
+    }
+
+    @Test func keepsEveryLocalImageInASet() async throws {
+        let page = try await PageHarness()
+        try await page.render("<img srcset=\"a.png 1x,b.png 2x, c.png 300w\">")
+        let html = try await page.content()
+        for name in ["a.png 1x", "b.png 2x", "c.png 300w"] { #expect(html.contains(name)) }
+    }
+
+    @Test func copiesOnlyVisibleText() async throws {
+        let page = try await PageHarness()
+        try await page.render("""
+            <pre><code>one<br>two<ruby><rp>; hidden</rp></ruby><span class="markus-copy">; button</span></code></pre>
+
+            <div><code>trap</code><a class="markus-copy other" href="https://e.com">link</a></div>
+            """)
+        #expect(try await page.run("return document.querySelectorAll('.markus-copy').length") as? Int == 1)
+        let shown = try await page.run("""
+            document.querySelector("button.markus-copy").click();
+            document.querySelector("a.other").click();
+            return document.querySelector("pre").innerText;
+            """) as? String
+        try await Task.sleep(for: .milliseconds(100))
+        let copied = page.messages.filter { $0["type"] as? String == "copy" }.map { $0["text"] as? String }
+        #expect(copied == [shown])
+        #expect(shown?.hasPrefix("one\ntwo") == true)
+    }
+
+    @Test func doesNotHighlightHugeBlocks() async throws {
+        let page = try await PageHarness()
+        try await page.render("```perl\n" + String(repeating: "m{", count: 60_000) + "\n```\n\n```swift\nlet a = 1\n```")
+        for _ in 0..<100 where try await !page.content().contains("hljs-keyword") {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        #expect(try await page.run("return document.querySelector('code').children.length") as? Int == 0)
+        #expect(try await page.content().contains("hljs-keyword"))
     }
 }

@@ -37,18 +37,24 @@ const markus = (() => {
     return null;
   }
 
+  // Each candidate is an address and at most one size, such as "2x" or "300w". Anything else is
+  // dropped, because WebKit might read it as another address.
   function imageSet(value, options) {
-    return value.trim().split(/,\s+/).map((candidate) => {
-      const [source, ...size] = candidate.trim().split(/\s+/);
+    return value.trim().split(/,\s+|(?<=\s[\d.]{1,9}[wx]),/).map((candidate) => {
+      const [source, size, ...rest] = candidate.trim().split(/\s+/);
+      if (rest.length || (size && !/^[\d.]+[wx]$/.test(size))) return null;
       const url = imageURL(source, options);
-      return url && [url, ...size].join(" ");
+      return url && (size ? `${url} ${size}` : url);
     }).filter(Boolean).join(", ");
   }
 
   function cleanAttributes(element, options) {
     for (const { name, value } of [...element.attributes]) {
-      if (!ATTRIBUTES.has(name)) {
+      if (!ATTRIBUTES.has(name) || (name === "name" && element.localName !== "a")) {
         element.removeAttribute(name);
+      } else if (name === "class") {
+        // The app's own parts use these names.
+        element.className = value.split(/\s+/).filter((part) => !part.startsWith("markus-")).join(" ");
       } else if (name === "href") {
         const url = value.startsWith("#") ? value : resolve(value, options.base)?.href;
         if (url && /^(#|https?:|mailto:|file:)/i.test(url)) element.setAttribute("href", url);
@@ -108,6 +114,9 @@ const markus = (() => {
 
   // ---- Code blocks ----
 
+  // Some crafted blocks take highlight.js a time that grows with the square of their length.
+  const HIGHLIGHT_LIMIT = 10_000;
+
   // Highlights a block only when it is near the screen, which keeps long documents fast.
   const highlighter = new IntersectionObserver((entries) => {
     let changed = false;
@@ -115,7 +124,7 @@ const markus = (() => {
       if (!isIntersecting) continue;
       highlighter.unobserve(target);
       const language = /(?:^|\s)language-([^\s]+)/.exec(target.className)?.[1];
-      if (!language || !hljs.getLanguage(language) || target.textContent.length > 200_000) continue;
+      if (!language || !hljs.getLanguage(language) || target.textContent.length > HIGHLIGHT_LIMIT) continue;
       target.innerHTML = hljs.highlight(target.textContent, { language, ignoreIllegals: true }).value;
       changed = true;
     }
@@ -127,6 +136,11 @@ const markus = (() => {
     for (const pre of blocks) {
       const code = pre.querySelector(":scope > code");
       if (!code) continue;
+      if (code.children.length) {
+        // Plain text has no hidden parts, so Copy copies exactly what is on screen.
+        for (const line of code.querySelectorAll("br")) line.replaceWith("\n");
+        code.textContent = code.textContent;
+      }
       const frame = document.createElement("div");
       frame.className = "markus-code";
       const button = document.createElement("button");
@@ -201,7 +215,6 @@ const markus = (() => {
 
   // `isNew` means a different document, so nothing on the page is worth keeping.
   function render(html, options) {
-    const next = parse(html, options);
     hideHints();
     if (options.isNew) {
       document.querySelector("article").replaceChildren();
@@ -212,6 +225,8 @@ const markus = (() => {
       scrollTimer = 0;
       window.scrollTo(0, 0);
     }
+    // After the old document is gone, so that a failure cannot leave it under the new title.
+    const next = parse(html, options);
     const y = window.scrollY;
     const visible = shown.filter(({ node }) => node.getBoundingClientRect().bottom > 0).slice(0, 50)
       .map(({ node }) => ({ node, top: node.getBoundingClientRect().top }));

@@ -1,13 +1,14 @@
 #!/bin/sh
 # Opens files in Markus. With no arguments, opens the app.
+# This file is inside the app, so its real path shows where the app is.
+app="$(dirname "$(realpath "$0")")/../../.."
 case "$1" in
   -h|--help)
     echo "Usage: markus [FILE...]"
     echo "       markus --make-default   Open Markdown files in Markus by default"
     exit 0 ;;
   --make-default)
-    app="$(mdfind "kMDItemCFBundleIdentifier == com.joshgummersall.markus" | grep '/Applications/Markus.app$' | head -1)"
-    exec "${app:-/Applications/Markus.app}/Contents/MacOS/Markus" --make-default ;;
+    exec "$app/Contents/MacOS/Markus" --make-default ;;
 esac
 status=0
 found=0
@@ -23,6 +24,6 @@ for file in "$@"; do
   fi
 done
 if [ "$status" = 0 ] || [ "$found" = 1 ]; then
-  open -b com.joshgummersall.markus "$@" || status=$?
+  open -a "$(realpath "$app")" "$@" || status=$?
 fi
 exit "$status"

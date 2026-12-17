@@ -61,7 +61,7 @@ Vim-style keys also work. Press `?`, or choose Help > Keyboard Shortcuts, to see
 
 Links to Markdown and text files open in the same tab. Web links open in your browser. Other documents open in their default app. Folders, apps and scripts are only shown in Finder.
 
-Scripts in documents never run.
+Scripts in documents never run. Footnotes show as plain text [for now](https://github.com/joshgummersall/markus/issues/1).
 
 The first time you open each new version, macOS asks again whether Markus may read folders such as Documents.
 
@@ -84,7 +84,7 @@ Markus never edits this file, so it is safe to keep in chezmoi or another dotfil
 
 Markus comes with Writer, modeled on iA Writer, and three styles of Tokyo Night. Choose one in View > Theme.
 
-To add your own, put a `.css` file in `~/.config/markus/themes/`. Start from [writer.css](Resources/themes/writer.css). A theme needs only colors; the typography comes from [base.css](Resources/web/base.css) unless the theme changes it.
+To add your own, put a `.css` file in `~/.config/markus/themes/`. Start from [writer.css](Resources/themes/writer.css). A theme needs only colors; the typography comes from [base.css](Resources/web/base.css) unless the theme changes it. Markus does not load a theme that uses `url()` for anything but `data:`, because such a theme could send details of your documents to a server.
 
 The [markus-theme](.claude/skills/markus-theme/SKILL.md) skill lets Claude Code make a theme from a terminal color scheme, an editor theme or a screenshot. It is available inside this repository. To use it anywhere:
 

@@ -301,7 +301,8 @@ final class Tab: NSObject, NSWindowDelegate {
 
     private func follow(_ url: URL, background: Bool) {
         switch LinkAction(url) {
-        case .browse(let url), .openDefaultApp(let url): NSWorkspace.shared.open(url)
+        case .browse(let url): NSWorkspace.shared.open(url)
+        case .openDefaultApp(let file): openInDefaultApp(file)
         case .openDocument(let file, let anchor):
             if background {
                 app.open(file, anchor: anchor, background: true, from: self)
@@ -311,6 +312,17 @@ final class Tab: NSObject, NSWindowDelegate {
         case .reveal(let file): NSWorkspace.shared.activateFileViewerSelecting([file])
         case .missing(let name): banner.flash("File not found: \(name)")
         case .blocked(let scheme): banner.flash("Markus does not open “\(scheme)” links")
+        }
+    }
+
+    /// Uses the default app for the type of file. A file can name a different app for itself, and
+    /// a downloaded file must not choose what opens it.
+    private func openInDefaultApp(_ file: URL) {
+        let type = try? file.resolvingSymlinksInPath().resourceValues(forKeys: [.contentTypeKey]).contentType
+        if let app = type.flatMap({ NSWorkspace.shared.urlForApplication(toOpen: $0) }) {
+            NSWorkspace.shared.open([file], withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration())
+        } else {
+            NSWorkspace.shared.activateFileViewerSelecting([file])
         }
     }
 

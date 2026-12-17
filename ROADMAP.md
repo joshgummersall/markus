@@ -3,6 +3,7 @@
 Deferred from the first version, in no fixed order.
 
 ## Markdown
+- **Footnotes.** Off for now, because the Markdown library can crash on them. See [issue 1](https://github.com/joshgummersall/markus/issues/1).
 - **Mermaid diagrams.** Load the library only for documents that use it.
 - **LaTeX math.** Same condition.
 - **`[[wikilinks]]`.** Decide how to find the target: same folder, or a configured root.

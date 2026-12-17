@@ -27,16 +27,20 @@ final class TemporaryFolder {
             - [x] done
             - [ ] todo
 
-            ~~old~~ https://example.com note[^1]
-
-            [^1]: The footnote.
+            ~~old~~ https://example.com
             """)
         #expect(html.contains("<table>"))
         #expect(html.contains("align=\"right\""))
         #expect(html.contains("type=\"checkbox\" checked"))
         #expect(html.contains("<del>old</del>"))
         #expect(html.contains("<a href=\"https://example.com\">"))
-        #expect(html.contains("class=\"footnotes\""))
+    }
+
+    /// The footnote code in swift-cmark 0.9.0 can crash the app.
+    @Test func leavesFootnotesAsText() {
+        let html = Renderer.markdown("note[^1]\n\n[^1]: The footnote.")
+        #expect(html.contains("note[^1]"))
+        #expect(html.contains("[^1]: The footnote."))
     }
 
     @Test(arguments: ["---\ntitle: Hi\ntags: [a]\n---\n# Body", "---\r\ntitle: Hi\r\n---\r\n# Body", "\u{FEFF}---\na: b\n...\n# Body"])
@@ -130,7 +134,8 @@ final class TemporaryFolder {
     }
 
     @Test func revealsAnythingThatCouldRun() throws {
-        for name in ["a.command", "a.sh", "a.py", "a.terminal", "a.webloc", "a.fileloc", "a.pkg", "a.unknown"] {
+        for name in ["a.command", "a.sh", "a.py", "a.terminal", "a.webloc", "a.fileloc", "a.pkg", "a.unknown",
+                     "a.jnlp", "a.provisionprofile", "a.m3u", "a.m3u8", "a.pls"] {
             let file = try folder.write(name)
             #expect(LinkAction(file) == .reveal(file), "\(name)")
         }
@@ -281,5 +286,34 @@ final class TemporaryFolder {
     @Test func matchesLettersInOrder() {
         #expect(Finder.search("rdm", in: files) == [0, 2])
         #expect(Finder.search("zzz", in: files).isEmpty)
+    }
+}
+
+@Suite struct ThemeSafetyTests {
+    @Test(arguments: [
+        "a { background: url(https://e.com) }", "a { background: URL( 'x.png' ) }", "a { background: u\\72l(//e.com) }",
+        "a { background: \\75 \\72 \\6c(//e.com) }", "a { background: -webkit-image-set('https://e.com' 1x) }",
+        "a { background: im\\61ge-set('https://e.com' 1x) }", "@import url(https://e.com);",
+        "a { background: url(data:image/png;base64,AA), url(https://e.com) }", "a { background: src('https://e.com') }",
+    ])
+    func findsThemesThatLoadResources(_ css: String) {
+        #expect(Theme.loadsResources(css))
+    }
+
+    @Test(arguments: [
+        ":root { --bg: #fff }", "li::before { content: \"\\2192\" }", "a { background: url(\"data:image/png;base64,AA\") }",
+    ])
+    func allowsOtherThemes(_ css: String) {
+        #expect(!Theme.loadsResources(css))
+    }
+
+    @Test func builtInThemesLoadNothing() throws {
+        let folder = URL(filePath: #filePath).appending(path: "../../../Resources/themes").standardizedFileURL
+        let names = Theme.names(in: folder)
+        #expect(names.count == 4)
+        for name in names {
+            let css = try String(contentsOf: folder.appending(path: name + ".css"), encoding: .utf8)
+            #expect(!Theme.loadsResources(css), "\(name)")
+        }
     }
 }

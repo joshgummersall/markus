@@ -100,6 +100,35 @@ public enum Theme {
         name.split(separator: "-").map { $0.prefix(1).uppercased() + $0.dropFirst() }.joined(separator: " ")
     }
 
+    /// Whether a theme refers to anything outside its own file. Such a theme could report what is
+    /// in a document, for example by loading a different address for each link.
+    public static func loadsResources(_ css: String) -> Bool {
+        // The name of a function can contain escapes, so "u\72l(" is also "url(".
+        let text = withoutEscapes(css).lowercased()
+        return text.contains(/url\((?!\s*["']?data:)|image-set\(|\b(?:src|image)\(/)
+    }
+
+    private static func withoutEscapes(_ css: String) -> String {
+        var result = String.UnicodeScalarView()
+        var rest = css.unicodeScalars[...]
+        while let scalar = rest.popFirst() {
+            guard scalar == "\\" else {
+                result.append(scalar)
+                continue
+            }
+            let digits = rest.prefix(6).prefix { $0.properties.isASCIIHexDigit }
+            if digits.isEmpty {
+                if let next = rest.popFirst(), next != "\n" { result.append(next) }
+            } else {
+                rest = rest.dropFirst(digits.count)
+                if let next = rest.first, next.properties.isWhitespace { rest.removeFirst() }
+                let value = UInt32(String(String.UnicodeScalarView(digits)), radix: 16)
+                result.append(value.flatMap(Unicode.Scalar.init) ?? "\u{FFFD}")
+            }
+        }
+        return String(result)
+    }
+
     /// Names of the `.css` files in a folder, sorted.
     public static func names(in folder: URL) -> [String] {
         let files = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []

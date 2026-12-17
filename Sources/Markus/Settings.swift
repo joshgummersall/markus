@@ -67,7 +67,12 @@ final class Settings {
             self?.loadTheme()
             self?.onChange()
         }
-        if let css = [user, builtIn].lazy.compactMap({ try? String(contentsOf: $0, encoding: .utf8) }).first {
+        var userCSS = try? String(contentsOf: user, encoding: .utf8)
+        if userCSS.map(Theme.loadsResources) == true {
+            userCSS = nil
+            problem = problem ?? "Theme “\(config.theme)” was not loaded, because it refers to files or addresses with url()"
+        }
+        if let css = userCSS ?? (try? String(contentsOf: builtIn, encoding: .utf8)) {
             themeCSS = css
         } else {
             problem = problem ?? "Theme “\(config.theme)” was not found in \(Paths.userThemes.path)"
