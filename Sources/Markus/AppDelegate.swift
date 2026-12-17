@@ -102,9 +102,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             if !background { select(tab) }
             return tab
         }
-        let tab = Tab(app: self, place: Place(url: url.standardizedFileURL, scroll: scroll), anchor: anchor)
+        let place = Place(url: url.standardizedFileURL, scroll: scroll)
+        let neighbor = source ?? currentTab
         NSDocumentController.shared.noteNewRecentDocumentURL(url)
-        show(tab, beside: source ?? currentTab, background: background)
+        if let neighbor, neighbor.place == nil {
+            neighbor.fill(with: place, anchor: anchor)
+            select(neighbor)
+            return neighbor
+        }
+        let tab = Tab(app: self, place: place, anchor: anchor)
+        show(tab, beside: neighbor, background: background)
         return tab
     }
 
@@ -112,7 +119,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         tabs.append(tab)
         if let neighbor {
             neighbor.window.addTabbedWindow(tab.window, ordered: .above)
-            if neighbor.place == nil { neighbor.window.close() }
         } else {
             placeNewWindow(tab.window)
             showSeparately(tab.window)

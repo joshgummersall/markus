@@ -28,6 +28,7 @@ final class Tab: NSObject, NSWindowDelegate {
     private let stack = NSStackView()
     private let content = DropView()
 
+    private weak var welcomeView: NSView?
     private var headings: [Heading] = [] {
         didSet { outline?.headings = headings }
     }
@@ -101,7 +102,11 @@ final class Tab: NSObject, NSWindowDelegate {
         window.contentMinSize = NSSize(width: 360, height: 240)
         window.setContentSize(NSSize(width: 960, height: 1000))
 
-        if place == nil { showInStack(welcome()) }
+        if place == nil {
+            let view = welcome()
+            welcomeView = view
+            showInStack(view)
+        }
     }
 
     private func makeOutline() -> NSSplitViewItem {
@@ -166,6 +171,15 @@ final class Tab: NSObject, NSWindowDelegate {
         settingsChanged()
         focusPage()
         startDocument()
+    }
+
+    /// Shows the first document in an empty tab.
+    func fill(with place: Place, anchor: String?) {
+        self.place = place
+        self.anchor = anchor
+        welcomeView?.removeFromSuperview()
+        showTitle()
+        activate()
     }
 
     private func startDocument() {
