@@ -381,11 +381,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         settings.override { $0.theme = name }
     }
 
-    /// Switches between light and dark. If the result is what macOS uses now, Markus follows macOS again.
-    @objc func switchAppearance(_ sender: Any?) {
-        let isDark = NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-        let systemIsDark = UserDefaults.standard.string(forKey: "AppleInterfaceStyle") == "Dark"
-        use(isDark != systemIsDark ? .system : isDark ? .light : .dark)
+    /// Moves to the next choice in the Appearance menu.
+    @objc func nextAppearance(_ sender: Any?) {
+        let all = Appearance.allCases
+        let index = all.firstIndex(of: settings.config.appearance) ?? 0
+        use(all[(index + 1) % all.count])
     }
 
     private func use(_ appearance: Appearance) {

@@ -42,7 +42,7 @@ Open files from Finder, by dropping them on the window, with ⌘O (recent files)
 | Find, next, previous | ⌘F, ⌘G, ⇧⌘G |
 | Show or hide the outline | ⌘B |
 | Choose a theme | ⌘T |
-| Switch between light and dark | ⇧⌘A |
+| Switch between Match System, Light and Dark | ⇧⌘A |
 | Open in your editor | ⌘E |
 
 Vim-style keys also work. Press `?`, or choose Help > Keyboard Shortcuts, to see every shortcut in the app.

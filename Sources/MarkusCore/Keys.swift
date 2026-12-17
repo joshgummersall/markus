@@ -58,7 +58,7 @@ public struct KeyReader {
         ("⌘F  ⌘G  ⇧⌘G", "Find, next match, previous match"),
         ("⌘B", "Show or hide the outline"),
         ("⌘+  ⌘-  ⌘0", "Zoom in, zoom out, actual size"),
-        ("⌘T  ⇧⌘A", "Choose a theme, switch light and dark"),
+        ("⌘T  ⇧⌘A", "Choose a theme, change the appearance"),
         ("⌃⌘F", "Full screen"),
         ("⌘,", "Settings"),
     ]

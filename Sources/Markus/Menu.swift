@@ -48,7 +48,7 @@ extension AppDelegate: NSMenuDelegate {
         }
         add("View", [
             item("Choose Theme…", #selector(showThemes), "t"), submenu(Self.themeMenu),
-            item("Switch Light and Dark", #selector(switchAppearance), "a", [.command, .shift]), appearance, .separator(),
+            item("Next Appearance", #selector(nextAppearance), "a", [.command, .shift]), appearance, .separator(),
             item("Zoom In", #selector(zoomIn), "+"),
             item("Zoom Out", #selector(zoomOut), "-"),
             item("Actual Size", #selector(zoomReset), "0"), .separator(),
