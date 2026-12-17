@@ -243,6 +243,10 @@ final class TemporaryFolder {
         #expect(type("H", "2", "L") == [.history(-1), .history(2)])
     }
 
+    @Test func tabSwitchesTabs() {
+        #expect(type("tab", "shift+tab", "2", "tab") == [.switchTab(1), .switchTab(-1), .switchTab(2)])
+    }
+
     @Test func aWrongKeyCancelsTheSequence() {
         #expect(type("g", "j", "j") == [.scroll(1)])
         #expect(type("5", "q", "j") == [.scroll(1)])
@@ -255,5 +259,27 @@ final class TemporaryFolder {
 
     @Test func limitsHugeCounts() {
         #expect(type("9", "9", "9", "9", "9", "9", "j") == [.scroll(9999)])
+    }
+}
+
+@Suite struct FinderTests {
+    private let files = ["/work/api/README.md", "/work/notes/plan.md", "/work/web/README.md", "/work/plan/ideas.md"]
+        .map { URL(filePath: $0) }
+
+    @Test func listsEverythingWithoutAQuery() {
+        #expect(Finder.search("", in: files) == [0, 1, 2, 3])
+    }
+
+    @Test func ranksNamesAboveFolders() {
+        #expect(Finder.search("PLAN", in: files) == [1, 3])
+    }
+
+    @Test func combinesNameAndFolder() {
+        #expect(Finder.search("readme web", in: files) == [2])
+    }
+
+    @Test func matchesLettersInOrder() {
+        #expect(Finder.search("rdm", in: files) == [0, 2])
+        #expect(Finder.search("zzz", in: files).isEmpty)
     }
 }

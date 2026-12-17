@@ -27,7 +27,7 @@ public struct KeyReader {
         case unused
     }
 
-    /// The list that `?` shows.
+    /// The keys that `?` lists.
     public static let help: [(keys: String, action: String)] = [
         ("j  k", "Scroll down, up"),
         ("ctrl+d  ctrl+u", "Half a page down, up"),
@@ -37,12 +37,29 @@ public struct KeyReader {
         ("f  F", "Follow a link, in a background tab (or f, then shift)"),
         ("/  n  N", "Find, next match, previous match"),
         ("esc", "Clear the search highlight"),
-        ("gt  gT", "Next, previous tab"),
+        ("tab  shift+tab", "Next, previous tab (or gt, gT)"),
         ("3gt", "Go to tab 3"),
         ("x  X", "Close tab, reopen closed tab"),
         ("o", "Show or hide the outline"),
         ("yy", "Copy the file’s path"),
         ("?", "Show this list"),
+    ]
+
+    /// The menu shortcuts that `?` lists. Menu.swift defines them.
+    public static let menuHelp: [(keys: String, action: String)] = [
+        ("⌘O", "Open a file"),
+        ("⌘P", "Find an open file"),
+        ("⌘E", "Open in your editor"),
+        ("⌘W  ⇧⌘T", "Close tab, reopen closed tab"),
+        ("⌘N", "New window"),
+        ("⌘1 … ⌘8  ⌘9", "Go to a tab, the last tab"),
+        ("⌘[  ⌘]", "Back, forward"),
+        ("⌘-click", "Open a link in a background tab"),
+        ("⌘F  ⌘G  ⇧⌘G", "Find, next match, previous match"),
+        ("⌘B", "Show or hide the outline"),
+        ("⌘+  ⌘-  ⌘0", "Zoom in, zoom out, actual size"),
+        ("⌃⌘F", "Full screen"),
+        ("⌘,", "Settings"),
     ]
 
     private var count: Int?
@@ -86,7 +103,8 @@ public struct KeyReader {
         case "H": .history(-times)
         case "L": .history(times)
         case "gt": count.map(KeyCommand.goToTab) ?? .switchTab(1)
-        case "gT": .switchTab(-times)
+        case "gT", "shift+tab": .switchTab(-times)
+        case "tab": .switchTab(times)
         case "x": .closeTab
         case "X": .reopenTab
         case "/": .find

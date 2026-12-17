@@ -13,6 +13,8 @@ final class Tab: NSObject, NSWindowDelegate {
     let window: NSWindow
     /// The document on screen, or nil for an empty tab.
     private(set) var place: Place?
+    /// When this was last the front tab.
+    private(set) var lastUsed = Date.distantPast
     private var backward: [Place] = []
     private var forward: [Place] = []
 
@@ -405,10 +407,6 @@ final class Tab: NSObject, NSWindowDelegate {
 
     /// Handles a Vim-style key. Returns false if the key should reach the page as usual.
     func press(_ key: String, isRepeat: Bool) -> Bool {
-        if let help = window.attachedSheet as? HelpPanel {
-            help.close()
-            return true
-        }
         if showsHints {
             Task {
                 if key == "escape" {
@@ -463,7 +461,7 @@ final class Tab: NSObject, NSWindowDelegate {
                 }
             }
         case .copyPath: copyPath()
-        case .help: window.beginSheet(HelpPanel())
+        case .help: app.showKeys(nil)
         case .outline: app.toggleOutline(nil)
         case .closeTab: window.performClose(nil)
         case .reopenTab: app.reopenClosedTab(nil)
@@ -497,6 +495,7 @@ final class Tab: NSObject, NSWindowDelegate {
     // MARK: Window
 
     func windowDidBecomeKey(_ notification: Notification) {
+        lastUsed = .now
         activate()
         app.saveSessionSoon()
     }

@@ -11,6 +11,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private var openAtLaunch: [URL] = []
     private var hasLaunched = false
     private var isQuitting = false
+    private var panel: FloatingPanel?
     private var saving: Task<Void, Never>?
 
     private static let frameName = "document"
@@ -293,11 +294,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             else { return event }
             if event.modifierFlags.contains(.control) { key = "ctrl+" + key.lowercased() }
             if event.keyCode == 53 { key = "escape" }
+            // Control-Tab is already a macOS shortcut for the same thing.
+            if event.keyCode == 48, !event.modifierFlags.contains(.control) {
+                key = event.modifierFlags.contains(.shift) ? "shift+tab" : "tab"
+            }
             return tab.press(key, isRepeat: event.isARepeat) ? nil : event
         }
     }
 
-    @objc func showKeys(_ sender: Any?) { currentTab?.window.beginSheet(HelpPanel()) }
+    /// Lists the open files of every window, the last used first. The current file comes last,
+    /// so Return goes back to the previous file.
+    @objc func showOpenFiles(_ sender: Any?) {
+        guard let current = currentTab else { return }
+        let others = tabs.filter { $0 !== current }.sorted { $0.lastUsed > $1.lastUsed }
+        let choices = (others + [current]).compactMap { tab in tab.place.map { (tab: tab, url: $0.url) } }
+        guard !choices.isEmpty else { return }
+        show(FinderPanel(files: choices.map(\.url)) { [weak self] index in self?.select(choices[index].tab) })
+    }
+
+    @objc func showKeys(_ sender: Any?) { show(HelpPanel()) }
+
+    private func show(_ panel: FloatingPanel) {
+        guard let window = currentTab?.window else { return }
+        self.panel = panel
+        panel.show(over: window)
+    }
 
     @objc func toggleOutline(_ sender: Any?) {
         settings.override { $0.outline.toggle() }
@@ -347,6 +368,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             return !closedTabs.isEmpty
         case #selector(openInEditor), #selector(showFind), #selector(findNext), #selector(findPrevious):
             return currentTab?.place != nil
+        case #selector(showOpenFiles):
+            return tabs.contains { $0.place != nil }
         case #selector(goBack):
             return currentTab?.canGoBack ?? false
         case #selector(goForward):

@@ -1,0 +1,139 @@
+import AppKit
+import MarkusCore
+
+/// Finds an open file by name or folder. It closes when the user chooses a file or goes elsewhere.
+final class FinderPanel: FloatingPanel, NSSearchFieldDelegate, NSTableViewDataSource, NSTableViewDelegate {
+    private let files: [URL]
+    private let onChoose: (Int) -> Void
+    private var matches: [Int]
+    private let field = NSSearchField()
+    private let table = NSTableView()
+
+    private static let rowHeight = 40.0
+    private static let visibleRows = 8
+
+    /// `onChoose` gets the index of the chosen file.
+    init(files: [URL], onChoose: @escaping (Int) -> Void) {
+        self.files = files
+        self.onChoose = onChoose
+        matches = Array(files.indices)
+        super.init(title: "Go to Open File")
+
+        field.placeholderString = "Go to open file"
+        field.font = .systemFont(ofSize: 16)
+        field.controlSize = .large
+        field.delegate = self
+        table.addTableColumn(NSTableColumn(identifier: .init("file")))
+        table.headerView = nil
+        table.style = .inset
+        table.backgroundColor = .clear
+        table.rowHeight = Self.rowHeight
+        table.intercellSpacing.height = 0
+        table.refusesFirstResponder = true
+        table.allowsEmptySelection = true
+        table.dataSource = self
+        table.delegate = self
+        table.target = self
+        table.action = #selector(clicked)
+        let scroll = NSScrollView()
+        scroll.documentView = table
+        scroll.drawsBackground = false
+        scroll.hasVerticalScroller = true
+        scroll.automaticallyAdjustsContentInsets = false
+
+        let content = NSView()
+        for view in [field, scroll] {
+            view.translatesAutoresizingMaskIntoConstraints = false
+            content.addSubview(view)
+        }
+        let rows = min(files.count, Self.visibleRows)
+        NSLayoutConstraint.activate([
+            content.widthAnchor.constraint(equalToConstant: 560),
+            field.topAnchor.constraint(equalTo: content.topAnchor, constant: 14),
+            field.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: 14),
+            field.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -14),
+            scroll.topAnchor.constraint(equalTo: field.bottomAnchor, constant: 8),
+            scroll.leadingAnchor.constraint(equalTo: content.leadingAnchor),
+            scroll.trailingAnchor.constraint(equalTo: content.trailingAnchor),
+            scroll.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -6),
+            // The inset style adds space above and below the rows.
+            scroll.heightAnchor.constraint(equalToConstant: Double(rows) * Self.rowHeight + 20),
+        ])
+        contentView = content
+        setContentSize(content.fittingSize)
+        select(0)
+    }
+
+    override func show(over window: NSWindow) {
+        super.show(over: window)
+        makeFirstResponder(field)
+    }
+
+    private func select(_ row: Int) {
+        guard matches.indices.contains(row) else { return }
+        table.selectRowIndexes([row], byExtendingSelection: false)
+        table.scrollRowToVisible(row)
+    }
+
+    /// Moves the selection and wraps around.
+    private func step(_ count: Int) {
+        if !matches.isEmpty { select((table.selectedRow + count + matches.count) % matches.count) }
+    }
+
+    @objc private func clicked() { choose(table.clickedRow) }
+
+    private func choose(_ row: Int) {
+        guard matches.indices.contains(row) else { return }
+        close()
+        onChoose(matches[row])
+    }
+
+    // MARK: Search field
+
+    func controlTextDidChange(_ notification: Notification) {
+        matches = Finder.search(field.stringValue, in: files)
+        table.reloadData()
+        select(0)
+    }
+
+    func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
+        // Control-N and Control-P also send the two move commands.
+        switch selector {
+        case #selector(NSResponder.moveDown), #selector(NSResponder.insertTab): step(1)
+        case #selector(NSResponder.moveUp), #selector(NSResponder.insertBacktab): step(-1)
+        case #selector(NSResponder.insertNewline): choose(table.selectedRow)
+        case #selector(NSResponder.cancelOperation): close()
+        default: return false
+        }
+        return true
+    }
+
+    // MARK: List
+
+    func numberOfRows(in tableView: NSTableView) -> Int { matches.count }
+
+    func tableView(_ tableView: NSTableView, viewFor column: NSTableColumn?, row: Int) -> NSView? {
+        let file = files[matches[row]]
+        let name = NSTextField(labelWithString: file.lastPathComponent)
+        name.font = .systemFont(ofSize: 13, weight: .medium)
+        name.lineBreakMode = .byTruncatingTail
+        let folder = NSTextField(labelWithString: Finder.folder(of: file))
+        folder.font = .systemFont(ofSize: 11)
+        folder.textColor = .secondaryLabelColor
+        folder.lineBreakMode = .byTruncatingMiddle
+        let stack = NSStackView(views: [name, folder])
+        stack.orientation = .vertical
+        stack.alignment = .leading
+        stack.spacing = 1
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        for label in [name, folder] { label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal) }
+        let cell = NSTableCellView()
+        cell.addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.leadingAnchor.constraint(equalTo: cell.leadingAnchor, constant: 4),
+            stack.trailingAnchor.constraint(equalTo: cell.trailingAnchor, constant: -4),
+            stack.centerYAnchor.constraint(equalTo: cell.centerYAnchor),
+        ])
+        return cell
+    }
+}

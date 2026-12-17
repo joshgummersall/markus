@@ -175,26 +175,18 @@ final class Banner: NSStackView {
 }
 
 /// Lists the keys. Any key or click closes it.
-final class HelpPanel: NSPanel {
+final class HelpPanel: FloatingPanel {
     init() {
-        super.init(contentRect: .zero, styleMask: [.titled], backing: .buffered, defer: true)
-        let title = NSTextField(labelWithString: "Keys")
-        title.font = .boldSystemFont(ofSize: 15)
-        let rows = KeyReader.help.map { row in
-            let keys = NSTextField(labelWithString: row.keys)
-            keys.font = .monospacedSystemFont(ofSize: 13, weight: .semibold)
-            let action = NSTextField(labelWithString: row.action)
-            action.font = .systemFont(ofSize: 13)
-            return [keys, action]
-        }
-        let grid = NSGridView(views: rows)
-        grid.rowSpacing = 7
-        grid.columnSpacing = 22
-        grid.rowAlignment = .firstBaseline
+        super.init(title: "Keyboard Shortcuts")
+        let heading = NSTextField(labelWithString: title)
+        heading.font = .boldSystemFont(ofSize: 15)
+        let lists = NSStackView(views: [Self.list(KeyReader.menuHelp), Self.list(KeyReader.help)])
+        lists.alignment = .top
+        lists.spacing = 44
         let note = NSTextField(labelWithString: "Type a number first to repeat: 5j scrolls five steps.")
         note.font = .systemFont(ofSize: 11)
         note.textColor = .secondaryLabelColor
-        let stack = NSStackView(views: [title, grid, note])
+        let stack = NSStackView(views: [heading, lists, note])
         stack.orientation = .vertical
         stack.alignment = .leading
         stack.spacing = 16
@@ -204,15 +196,25 @@ final class HelpPanel: NSPanel {
         setContentSize(NSSize(width: stack.fittingSize.width + stack.edgeInsets.right, height: stack.fittingSize.height))
     }
 
-    override var canBecomeKey: Bool { true }
+    private static func list(_ rows: [(keys: String, action: String)]) -> NSView {
+        let grid = NSGridView(views: rows.map { row in
+            let keys = NSTextField(labelWithString: row.keys)
+            keys.font = .monospacedSystemFont(ofSize: 13, weight: .semibold)
+            let action = NSTextField(labelWithString: row.action)
+            action.font = .systemFont(ofSize: 13)
+            return [keys, action]
+        })
+        grid.rowSpacing = 7
+        grid.columnSpacing = 22
+        grid.rowAlignment = .firstBaseline
+        // Without this, the shorter list stretches to the height of the other.
+        grid.setContentHuggingPriority(.required, for: .vertical)
+        return grid
+    }
+
     override func keyDown(with event: NSEvent) { close() }
     override func cancelOperation(_ sender: Any?) { close() }
     override func mouseDown(with event: NSEvent) { close() }
-
-    override func close() {
-        sheetParent?.endSheet(self)
-        super.close()
-    }
 }
 
 /// Fills the window and accepts dropped files.

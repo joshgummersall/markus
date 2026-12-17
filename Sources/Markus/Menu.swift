@@ -69,8 +69,9 @@ extension AppDelegate: NSMenuDelegate {
         add("Window", [
             item("Minimize", #selector(NSWindow.performMiniaturize), "m"),
             item("Zoom", #selector(NSWindow.performZoom)), .separator(),
+            item("Go to Open File…", #selector(showOpenFiles), "p"), .separator(),
         ] + tabs + [zoomInUnshifted])
-        add("Help", [item("Keys", #selector(showKeys), "?", [.command, .shift])])
+        add("Help", [item("Keyboard Shortcuts", #selector(showKeys), "?", [.command, .shift])])
         return bar
     }
 
