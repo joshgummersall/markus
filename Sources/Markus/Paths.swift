@@ -5,6 +5,7 @@ enum Paths {
 
     static let config = folder("MARKUS_CONFIG_DIR", default: URL.homeDirectory.appending(path: ".config/markus"))
     static let state = folder("MARKUS_STATE_DIR", default: URL.applicationSupportDirectory.appending(path: "Markus"))
+    static let isStateOverridden = environment["MARKUS_STATE_DIR"] != nil
     static let resources = Bundle.main.resourceURL!
 
     static let settings = config.appending(path: "config.toml")

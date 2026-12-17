@@ -31,6 +31,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         hasLaunched = true
+        FolderAccess.forgetEarlierBuild()
         restore(Session.load(from: Paths.session))
         open(openAtLaunch)
         if tabs.isEmpty { show(Tab(app: self, place: nil)) }
@@ -45,6 +46,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         } else {
             openAtLaunch += urls
         }
+    }
+
+    func applicationDidBecomeActive(_ notification: Notification) {
+        tabs.forEach { $0.retryIfBlocked() }
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
@@ -176,6 +181,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             selected.makeKeyAndOrderFront(nil)
             for tab in restored[..<index] { selected.addTabbedWindow(tab.window, ordered: .below) }
             for tab in restored[(index + 1)...].reversed() { selected.addTabbedWindow(tab.window, ordered: .above) }
+            selected.tabGroup?.selectedWindow = selected
         }
     }
 

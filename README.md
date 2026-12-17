@@ -55,6 +55,8 @@ Links to Markdown and text files open in the same tab. Web links open in your br
 
 Scripts in documents never run.
 
+The first time you open each new version, macOS asks again whether Markus may read folders such as Documents.
+
 ## Settings
 
 ⌘, opens `~/.config/markus/config.toml` in your editor, and creates it the first time. Saved changes apply immediately.

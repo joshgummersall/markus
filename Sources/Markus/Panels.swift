@@ -107,13 +107,19 @@ final class FindBar: NSStackView, NSSearchFieldDelegate {
     }
 }
 
+struct Notice {
+    var text: String
+    var button: (title: String, action: () -> Void)?
+}
+
 /// A one-line notice above the document. A lasting notice stays until its cause is gone.
 final class Banner: NSStackView {
-    var lasting: String? {
+    var lasting: Notice? {
         didSet { refresh() }
     }
 
     private let label = NSTextField(labelWithString: "")
+    private let button = NSButton(title: "", target: nil, action: #selector(pressed))
     private var brief: Task<Void, Never>?
 
     init() {
@@ -121,7 +127,9 @@ final class Banner: NSStackView {
         label.lineBreakMode = .byTruncatingMiddle
         label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         edgeInsets = NSEdgeInsets(top: 6, left: 12, bottom: 6, right: 12)
-        setViews([label], in: .center)
+        button.target = self
+        button.controlSize = .small
+        setViews([label, button], in: .center)
         isHidden = true
     }
 
@@ -135,6 +143,7 @@ final class Banner: NSStackView {
     func flash(_ message: String) {
         brief?.cancel()
         label.stringValue = message
+        button.isHidden = true
         isHidden = false
         brief = Task { [weak self] in
             try? await Task.sleep(for: .seconds(3))
@@ -144,9 +153,13 @@ final class Banner: NSStackView {
         }
     }
 
+    @objc private func pressed() { lasting?.button?.action() }
+
     private func refresh() {
         guard brief == nil else { return }
-        label.stringValue = lasting ?? ""
+        label.stringValue = lasting?.text ?? ""
+        button.title = lasting?.button?.title ?? ""
+        button.isHidden = lasting?.button == nil
         isHidden = lasting == nil
     }
 }

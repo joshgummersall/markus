@@ -32,7 +32,8 @@ final class Tab: NSObject, NSWindowDelegate {
     private var page: Page?
     private var watcher: FileWatcher?
     private var shownData: Data?
-    private var fileProblem: String?
+    private var fileProblem: Notice?
+    private var isBlocked = false
     private var anchor: String?
     private var remoteImages: Bool
     private var loading: Task<Void, Never>?
@@ -180,12 +181,20 @@ final class Tab: NSObject, NSWindowDelegate {
             case .failure(let error):
                 // The last content stays on screen, and the watcher notices if the file returns.
                 let isMissing = (error as? CocoaError)?.code == .fileReadNoSuchFile
-                fileProblem = isMissing ? "File missing: \(url.path)" : error.localizedDescription
+                isBlocked = FolderAccess.isBlocked(error)
+                fileProblem = if isBlocked {
+                    Notice(
+                        text: "macOS blocked access to \(url.lastPathComponent). Allow Markus in Files & Folders.",
+                        button: ("Open Settings", FolderAccess.openSettings))
+                } else {
+                    Notice(text: isMissing ? "File missing: \(url.path)" : error.localizedDescription)
+                }
                 refreshBanner()
                 if shownData == nil {
                     headings = await page.render("", base: url, remoteImages: remoteImages, isNew: true)
                 }
             case .success(let content):
+                isBlocked = false
                 fileProblem = nil
                 refreshBanner()
                 guard let content else { return }
@@ -238,7 +247,11 @@ final class Tab: NSObject, NSWindowDelegate {
     }
 
     private func refreshBanner() {
-        banner.lasting = fileProblem ?? app.settings.problem
+        banner.lasting = fileProblem ?? app.settings.problem.map { Notice(text: $0) }
+    }
+
+    func retryIfBlocked() {
+        if isBlocked { load() }
     }
 
     // MARK: Page events
