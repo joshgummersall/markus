@@ -47,8 +47,8 @@ extension AppDelegate: NSMenuDelegate {
             return choice
         }
         add("View", [
-            item("Choose Theme…", #selector(showThemes), "t"), submenu(Self.themeMenu),
-            item("Next Appearance", #selector(nextAppearance), "a", [.command, .shift]), appearance, .separator(),
+            submenu(Self.themeMenu), appearance,
+            shortcut(#selector(showThemes), "t"), shortcut(#selector(nextAppearance), "a", [.command, .shift]), .separator(),
             item("Zoom In", #selector(zoomIn), "+"),
             item("Zoom Out", #selector(zoomOut), "-"),
             item("Actual Size", #selector(zoomReset), "0"), .separator(),
@@ -58,16 +58,12 @@ extension AppDelegate: NSMenuDelegate {
             item("Enter Full Screen", #selector(NSWindow.toggleFullScreen), "f", [.command, .control]),
         ])
         let tabs = (1...9).map { number in
-            let choice = item("Tab \(number)", #selector(selectTab), "\(number)")
+            let choice = shortcut(#selector(selectTab), "\(number)")
             choice.tag = number
-            choice.isHidden = true
-            choice.allowsKeyEquivalentWhenHidden = true
             return choice
         }
         // "=" is the unshifted "+" key on most keyboards.
-        let zoomInUnshifted = item("Zoom In", #selector(zoomIn), "=")
-        zoomInUnshifted.isHidden = true
-        zoomInUnshifted.allowsKeyEquivalentWhenHidden = true
+        let zoomInUnshifted = shortcut(#selector(zoomIn), "=")
         add("Window", [
             item("Minimize", #selector(NSWindow.performMiniaturize), "m"),
             item("Zoom", #selector(NSWindow.performZoom)), .separator(),
@@ -82,6 +78,16 @@ extension AppDelegate: NSMenuDelegate {
     ) -> NSMenuItem {
         let item = NSMenuItem(title: title, action: action, keyEquivalent: key)
         item.keyEquivalentModifierMask = modifiers
+        return item
+    }
+
+    /// An item that is not shown. Only its keys work.
+    private func shortcut(
+        _ action: Selector, _ key: String, _ modifiers: NSEvent.ModifierFlags = .command
+    ) -> NSMenuItem {
+        let item = item("", action, key, modifiers)
+        item.isHidden = true
+        item.allowsKeyEquivalentWhenHidden = true
         return item
     }
 
