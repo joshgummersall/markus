@@ -1,7 +1,13 @@
 #!/bin/sh
 # Opens files in Markus. With no arguments, opens the app.
 case "$1" in
-  -h|--help) echo "Usage: markus [FILE...]"; exit 0 ;;
+  -h|--help)
+    echo "Usage: markus [FILE...]"
+    echo "       markus --make-default   Open Markdown files in Markus by default"
+    exit 0 ;;
+  --make-default)
+    app="$(mdfind "kMDItemCFBundleIdentifier == com.joshgummersall.markus" | grep '/Applications/Markus.app$' | head -1)"
+    exec "${app:-/Applications/Markus.app}/Contents/MacOS/Markus" --make-default ;;
 esac
 status=0
 found=0
