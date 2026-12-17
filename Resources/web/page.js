@@ -219,6 +219,7 @@ const markus = (() => {
     refreshFind();
     const anchor = y > 0 && visible.find(({ node }) => node.isConnected);
     window.scrollTo(0, anchor ? window.scrollY + anchor.node.getBoundingClientRect().top - anchor.top : y);
+    noteTopBlock();
     return headings();
   }
 
@@ -236,6 +237,35 @@ const markus = (() => {
     goal = null;
     target = y;
     window.scrollTo(0, y);
+  }
+
+  // ---- Width changes ----
+
+  let topBlock = null; // The block at the top of the screen, and its position.
+
+  function noteTopBlock() {
+    const article = document.querySelector("article");
+    let node = document.elementFromPoint(window.innerWidth / 2, 8);
+    while (node && node.parentElement !== article) node = node.parentElement;
+    topBlock = node && window.scrollY > 0 ? { node, top: node.getBoundingClientRect().top } : null;
+  }
+
+  // Text wraps differently at a new width, so this keeps the same block at the top.
+  function keepTopBlock() {
+    if (!topBlock?.node.isConnected || target !== null || goal !== null) return;
+    window.scrollBy(0, topBlock.node.getBoundingClientRect().top - topBlock.top);
+  }
+
+  // The app paints this color behind the page, where it shows while the page changes size.
+  function reportBackground() {
+    post("background", { color: getComputedStyle(document.documentElement).backgroundColor });
+  }
+
+  function setTheme(css) {
+    const style = document.getElementById("theme");
+    if (style.textContent === css) return;
+    style.textContent = css;
+    reportBackground();
   }
 
   // ---- Keyboard movement ----
@@ -486,6 +516,7 @@ const markus = (() => {
     hideHints();
     scrollTimer ||= setTimeout(() => {
       scrollTimer = 0;
+      noteTopBlock();
       post("scroll", { y: window.scrollY });
     }, 200);
   }, { passive: true });
@@ -495,12 +526,14 @@ const markus = (() => {
     document.addEventListener(type, () => { target = goal = null; }, { passive: true });
   }
   document.addEventListener("mousedown", () => { hideHints(); clearFind(); });
-  window.addEventListener("resize", hideHints);
+  window.addEventListener("resize", () => { hideHints(); keepTopBlock(); });
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", reportBackground);
+  reportBackground();
 
   return {
     render, scrollToAnchor, scrollTo, scrollLines, scrollHalfPages, scrollToEdge, scrollToHeading,
     showHints, typeHint, hideHints, find, clearFind,
-    setTheme: (css) => { document.getElementById("theme").textContent = css; },
+    setTheme,
     painted: () => new Promise((done) => {
       requestAnimationFrame(() => requestAnimationFrame(done));
       setTimeout(done, 500); // A hidden page draws no frames.

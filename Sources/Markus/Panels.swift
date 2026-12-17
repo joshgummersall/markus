@@ -218,6 +218,9 @@ final class HelpPanel: NSPanel {
 /// Fills the window and accepts dropped files.
 final class DropView: NSView {
     var onDrop: ([URL]) -> Void = { _ in }
+    var background: NSColor? {
+        didSet { needsDisplay = true }
+    }
 
     init() {
         super.init(frame: .zero)
@@ -225,6 +228,11 @@ final class DropView: NSView {
     }
 
     required init(coder: NSCoder) { fatalError("Not used") }
+
+    override func draw(_ dirtyRect: NSRect) {
+        background?.setFill()
+        if background != nil { dirtyRect.fill() }
+    }
 
     private func files(_ info: any NSDraggingInfo) -> [URL] {
         info.draggingPasteboard.readObjects(

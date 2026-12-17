@@ -14,13 +14,17 @@ enum PageEvent {
     case hover(String)
     case scroll(Double)
     case copy(String)
+    case background(NSColor)
     case crashed
 }
 
 /// The web view that shows one document. It loads an empty page once, then replaces the content.
 final class Page: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     let webView: PageWebView
-    var onEvent: (PageEvent) -> Void = { _ in }
+    var onEvent: (PageEvent) -> Void = { _ in } {
+        // A spare page reports its color before it has a tab.
+        didSet { if let color = webView.underPageBackgroundColor { onEvent(.background(color)) } }
+    }
 
     private static let world = WKContentWorld.world(name: "markus")
     private static let shell = resource("page.html").replacing("/*BASE*/", with: resource("base.css"))
@@ -158,8 +162,21 @@ final class Page: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         case "hover": onEvent(.hover(body["href"] as? String ?? ""))
         case "scroll": onEvent(.scroll(body["y"] as? Double ?? 0))
         case "copy": onEvent(.copy(body["text"] as? String ?? ""))
+        case "background":
+            if let color = Self.color(body["color"] as? String ?? "") {
+                webView.underPageBackgroundColor = color
+                onEvent(.background(color))
+            }
         default: break
         }
+    }
+
+    /// Reads a CSS color in the form that WebKit reports: "rgb(26, 27, 38)".
+    private static func color(_ css: String) -> NSColor? {
+        guard let match = css.wholeMatch(of: /rgb\((\d+), (\d+), (\d+)\)/),
+              let red = Double(match.1), let green = Double(match.2), let blue = Double(match.3)
+        else { return nil }
+        return NSColor(srgbRed: red / 255, green: green / 255, blue: blue / 255, alpha: 1)
     }
 
     /// Only the empty page may load. Links arrive through `link` events instead.

@@ -234,4 +234,19 @@ final class PageHarness: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
         // After clearing, the next match is the first one on screen.
         #expect(try await find("two", 1) == ["number": 1, "total": 2])
     }
+
+    @Test func keepsThePlaceWhenTheWidthChanges() async throws {
+        let page = try await PageHarness()
+        let words = String(repeating: "several words that wrap ", count: 30)
+        try await page.render((0..<60).map { "\($0) \(words)" }.joined(separator: "\n\n"))
+        try await page.run("document.querySelectorAll('p')[30].scrollIntoView()")
+        try await Task.sleep(for: .milliseconds(350))
+        page.webView.setFrameSize(NSSize(width: 480, height: 600))
+        for _ in 0..<100 where try await page.run("return innerWidth") as? Int != 480 {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        try await Task.sleep(for: .milliseconds(100))
+        let top = try await page.run("return document.querySelectorAll('p')[30].getBoundingClientRect().top") as? Double
+        #expect(abs(top ?? 999) < 3)
+    }
 }

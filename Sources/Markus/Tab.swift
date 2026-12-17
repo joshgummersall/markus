@@ -24,6 +24,7 @@ final class Tab: NSObject, NSWindowDelegate {
     private let banner = Banner()
     private let destination = NSTextField(labelWithString: "")
     private let stack = NSStackView()
+    private let content = DropView()
 
     private var headings: [Heading] = [] {
         didSet { outline?.headings = headings }
@@ -71,7 +72,6 @@ final class Tab: NSObject, NSWindowDelegate {
         stack.setViews([banner], in: .top)
         banner.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
 
-        let content = DropView()
         content.onDrop = { [weak self] urls in self?.app.open(urls) }
         destination.font = .systemFont(ofSize: 11)
         destination.lineBreakMode = .byTruncatingMiddle
@@ -274,6 +274,8 @@ final class Tab: NSObject, NSWindowDelegate {
             app.saveSessionSoon()
         case .copy(let text):
             copy(text)
+        case .background(let color):
+            content.background = color
         case .crashed:
             shownData = nil
             settingsChanged()
@@ -471,8 +473,21 @@ final class Tab: NSObject, NSWindowDelegate {
     }
 
     private func setOutline(visible: Bool) {
-        // Split items are created only once the outline has been shown.
-        if visible || outline != nil { outlineItem.isCollapsed = !visible }
+        let isVisible = outline != nil && !outlineItem.isCollapsed
+        guard visible != isVisible else { return }
+        // A new item starts collapsed, so that it can slide in.
+        if outline == nil { outlineItem.isCollapsed = true }
+        let isOnScreen = window.occlusionState.contains(.visible)
+        guard isOnScreen, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
+            outlineItem.isCollapsed = !visible
+            return
+        }
+        window.layoutIfNeeded()
+        NSAnimationContext.runAnimationGroup { animation in
+            animation.duration = 0.2
+            animation.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            outlineItem.animator().isCollapsed = !visible
+        }
     }
 
     private func focusPage() {
