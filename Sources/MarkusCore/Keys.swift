@@ -38,7 +38,7 @@ public struct KeyReader {
         ("/  n  N", "Find, next match, previous match"),
         ("esc", "Clear the search highlight"),
         ("gt  gT", "Next, previous tab"),
-        ("j  k  tab  return", "On a new tab: choose a recent file (tab wraps, j and k stop), open it (shift for a new tab)"),
+        ("j  k  tab  return", "On a new tab: choose a recent file (tab wraps, j and k stop), open it (shift for a background tab)"),
         ("3gt", "Go to tab 3"),
         ("x  X", "Close tab, reopen closed tab"),
         ("gO", "Show or hide the outline"),

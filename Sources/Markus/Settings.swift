@@ -4,7 +4,15 @@ import MarkusCore
 /// The config file plus any menu choices made since it last changed.
 final class Settings {
     private(set) var config = Config()
-    private(set) var themeCSS = ""
+    /// The theme, then the fonts from the settings, which replace the theme's.
+    var themeCSS: String {
+        var rules = ""
+        if let font = config.font { rules += "--font-body: \(font); --font-heading: \(font); " }
+        if let mono = config.monoFont { rules += "--font-mono: \(mono); " }
+        return rules.isEmpty ? themeSource : themeSource + "\n:root { \(rules)}\n"
+    }
+
+    private var themeSource = ""
     private(set) var problem: String?
     var onChange: () -> Void = {}
 
@@ -73,12 +81,12 @@ final class Settings {
             problem = problem ?? "Theme “\(config.theme)” was not loaded, because it refers to files or addresses with url()"
         }
         if let css = userCSS ?? (try? String(contentsOf: builtIn, encoding: .utf8)) {
-            themeCSS = css
+            themeSource = css
         } else {
             problem = problem ?? "Theme “\(config.theme)” was not found in \(Paths.userThemes.path)"
-            if themeCSS.isEmpty {
+            if themeSource.isEmpty {
                 let fallback = Paths.builtInThemes.appending(path: "writer.css")
-                themeCSS = (try? String(contentsOf: fallback, encoding: .utf8)) ?? ""
+                themeSource = (try? String(contentsOf: fallback, encoding: .utf8)) ?? ""
             }
         }
     }

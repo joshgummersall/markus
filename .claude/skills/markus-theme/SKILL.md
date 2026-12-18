@@ -13,7 +13,7 @@ A theme is one CSS file in `~/.config/markus/themes/`. Its file name without `.c
 2. **Read the built-in theme** for a complete example: `Resources/themes/writer.css` in the Markus repository, or `/Applications/Markus.app/Contents/Resources/themes/writer.css`.
 3. **Write the theme** to `~/.config/markus/themes/<name>.css`. Use lowercase words joined by hyphens. If the file exists, ask before you replace it.
 4. **Check it:** run `python3 check.py <file>` from this skill's folder. Fix every problem it reports.
-5. **Tell the user how to use it.** Choose it in View > Theme to try it, then set `theme = "<name>"` in `~/.config/markus/config.toml` to keep it. Markus never edits that file. Change it yourself only if the user asks. If the user keeps dotfiles in chezmoi, mention `chezmoi add` for the new file.
+5. **Tell the user how to use it.** Choose it in View > Theme to try it, then set `theme = "<name>"` under `[view]` in `~/.config/markus/config.toml` to keep it. Markus never edits that file. Change it yourself only if the user asks. If the user keeps dotfiles in chezmoi, mention `chezmoi add` for the new file.
 
 ## Variables
 

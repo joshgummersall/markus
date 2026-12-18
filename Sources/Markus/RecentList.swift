@@ -1,34 +1,20 @@
 import AppKit
 import MarkusCore
 
-/// The colors of a theme that the empty tab uses. A color that the theme does not give is a system color.
-struct ThemeColors {
-    var background, foreground, muted, border, codeBackground, accent: NSColor
-
-    init(css: String, dark: Bool) {
-        let values = Theme.variables(in: css, dark: dark)
-        func color(_ name: String, _ fallback: NSColor) -> NSColor {
-            guard let rgb = values[name].flatMap(Theme.rgb(hex:)) else { return fallback }
-            return NSColor(srgbRed: rgb.red, green: rgb.green, blue: rgb.blue, alpha: 1)
-        }
-        background = color("--bg", .windowBackgroundColor)
-        foreground = color("--fg", .labelColor)
-        muted = color("--muted", .secondaryLabelColor)
-        border = color("--border", .separatorColor)
-        codeBackground = color("--code-bg", .controlBackgroundColor)
-        accent = color("--accent", .controlAccentColor)
-    }
-}
-
 /// Recent files in a bordered group, like a Bootstrap list group, in the colors of a code block.
 /// One row is active.
 final class RecentList: NSStackView {
-    /// The second value is true to open the file in a new tab, which leaves this tab empty.
+    /// The second value is true to open the file in a background tab, which leaves this tab empty.
     var onOpen: (URL, Bool) -> Void = { _, _ in }
     var colors: ThemeColors {
-        didSet { applyColors() }
+        didSet { applyStyle() }
+    }
+    /// The zoom setting, which sizes the text and the space around it.
+    var zoom = 1.0 {
+        didSet { applyStyle() }
     }
 
+    private var width = NSLayoutConstraint()
     private let files: [URL]
     private let rows: [Row]
     private var active = 0 {
@@ -42,6 +28,7 @@ final class RecentList: NSStackView {
         self.colors = colors
         rows = files.map { Row(Finder.Choice(file: $0)) }
         super.init(frame: .zero)
+        width = widthAnchor.constraint(equalToConstant: 520)
         orientation = .vertical
         spacing = 1 // The group's background shows through as the lines between rows.
         wantsLayer = true
@@ -49,19 +36,18 @@ final class RecentList: NSStackView {
         layer?.masksToBounds = true
         layer?.borderWidth = 1
         for (index, row) in rows.enumerated() {
-            row.onClick = { [weak self] inNewTab in
+            row.onClick = { [weak self] inBackground in
                 guard let self else { return }
                 active = index
-                onOpen(files[index], inNewTab)
+                onOpen(files[index], inBackground)
             }
             addView(row, in: .top)
             row.widthAnchor.constraint(equalTo: widthAnchor).isActive = true
         }
         rows.first?.isActive = true
-        let width = widthAnchor.constraint(equalToConstant: 520)
         width.priority = .defaultHigh
         width.isActive = true
-        applyColors()
+        applyStyle()
     }
 
     required init(coder: NSCoder) { fatalError("Not used") }
@@ -80,17 +66,18 @@ final class RecentList: NSStackView {
         return true
     }
 
-    private func applyColors() {
+    private func applyStyle() {
+        layer?.cornerRadius = 8 * zoom
         layer?.borderColor = colors.border.cgColor
         layer?.backgroundColor = colors.border.cgColor
-        rows.forEach { $0.colors = colors }
+        width.constant = 520 * zoom
+        for row in rows { row.style(colors: colors, zoom: zoom) }
     }
 
     private final class Row: NSView {
         var onClick: (Bool) -> Void = { _ in }
-        var colors: ThemeColors? {
-            didSet { refresh() }
-        }
+        private var colors: ThemeColors?
+        private let column: NSStackView
         var isActive = false {
             didSet { refresh() }
         }
@@ -102,18 +89,15 @@ final class RecentList: NSStackView {
         init(_ choice: Finder.Choice) {
             name = NSTextField(labelWithString: choice.name)
             detail = NSTextField(labelWithString: choice.detail)
+            column = NSStackView(views: [name, detail])
             super.init(frame: .zero)
-            name.font = .systemFont(ofSize: 13, weight: .medium)
-            detail.font = .systemFont(ofSize: 11)
             for label in [name, detail] {
                 label.lineBreakMode = .byTruncatingMiddle
                 label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
             }
-            let column = NSStackView(views: [name, detail])
             column.orientation = .vertical
             column.alignment = .leading
             column.spacing = 2
-            column.edgeInsets = NSEdgeInsets(top: 8, left: 14, bottom: 8, right: 14)
             bar.wantsLayer = true
             for view in [column, bar] {
                 view.translatesAutoresizingMaskIntoConstraints = false
@@ -133,6 +117,15 @@ final class RecentList: NSStackView {
         }
 
         required init(coder: NSCoder) { fatalError("Not used") }
+
+        func style(colors: ThemeColors, zoom: Double) {
+            self.colors = colors
+            name.font = colors.font(size: 13 * zoom, weight: 6)
+            detail.font = colors.font(size: 11 * zoom)
+            column.spacing = 2 * zoom
+            column.edgeInsets = NSEdgeInsets(top: 8 * zoom, left: 14 * zoom, bottom: 8 * zoom, right: 14 * zoom)
+            refresh()
+        }
 
         /// The active row is marked by the accent bar and the border color, as a quote is by its bar.
         private func refresh() {

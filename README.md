@@ -71,14 +71,22 @@ The first time you open each new version, macOS asks again whether Markus may re
 ⌘, opens `~/.config/markus/config.toml` in your editor, and creates it the first time. Saved changes apply immediately.
 
 ```toml
+editor = "default"      # or an app name, such as "VimR"
+remote_images = true
+
+[view]
 theme = "writer"        # or "tokyo-night", or the name of your own theme
 appearance = "system"   # or "light", "dark"
 zoom = 1.0
-editor = "default"      # or an app name, such as "VimR"
-remote_images = true
 outline = false         # true shows the outline at launch
 smooth = true           # false makes keys jump instead of glide
+
+[fonts]
+base = "Charter, Georgia, serif"                # optional: replaces the theme's text font
+mono = "JetBrains Mono, Menlo, monospace"       # optional: replaces the code font
 ```
+
+Keys must come before the first `[table]` header, or they belong to that table. `base` and `mono` are lists of font names, like a CSS `font-family`. Markus uses the first one you have installed, in the document, the outline and the home page. Without them, the theme's fonts apply, and Writer uses iA's.
 
 Markus never edits this file, so it is safe to keep in chezmoi or another dotfile manager. Choices in the View menu last until you quit. Open tabs and other state are in `~/Library/Application Support/Markus`.
 

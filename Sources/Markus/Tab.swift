@@ -110,7 +110,7 @@ final class Tab: NSObject, NSWindowDelegate {
         window.setContentSize(NSSize(width: 960, height: 1000))
 
         appearanceObservation = window.observe(\.effectiveAppearance) { [weak self] _, _ in
-            MainActor.assumeIsolated { self?.restyleWelcome() }
+            MainActor.assumeIsolated { self?.restyle() }
         }
         if place == nil {
             let view = welcome()
@@ -120,7 +120,8 @@ final class Tab: NSObject, NSWindowDelegate {
     }
 
     private func makeOutline() -> NSSplitViewItem {
-        let outline = OutlineController()
+        let outline = OutlineController(colors: themeColors())
+        outline.zoom = app.settings.config.zoom
         outline.headings = headings
         outline.onSelect = { [weak self] heading in self?.jump(to: heading.anchor) }
         self.outline = outline
@@ -158,14 +159,15 @@ final class Tab: NSObject, NSWindowDelegate {
         let colors = themeColors()
         let label = NSTextField(labelWithString: "Drop a Markdown or source file here, or press ⌘O")
         label.textColor = colors.muted
-        label.font = .systemFont(ofSize: 15)
+        label.font = colors.font(size: 15 * app.settings.config.zoom)
         welcomeLabel = label
         content.background = colors.background
         let list = RecentList(
             files: Finder.top(NSDocumentController.shared.recentDocumentURLs, limit: 8), colors: colors)
-        list.onOpen = { [weak self] url, inNewTab in
+        list.zoom = app.settings.config.zoom
+        list.onOpen = { [weak self] url, inBackground in
             guard let self else { return }
-            app.open(url, from: self, inNewTab: inNewTab)
+            app.open(url, background: inBackground, from: self, inNewTab: inBackground)
         }
         recentList = list
         let column = NSStackView(views: list.isEmpty ? [label] : [label, list])
@@ -281,16 +283,21 @@ final class Tab: NSObject, NSWindowDelegate {
     }
 
     /// Colors the empty tab again, after a new theme or appearance.
-    func restyleWelcome() {
-        guard place == nil, let recentList else { return }
+    func restyle() {
         let colors = themeColors()
+        outline?.colors = colors
+        guard place == nil, let recentList else { return }
+        let zoom = app.settings.config.zoom
         recentList.colors = colors
+        recentList.zoom = zoom
         welcomeLabel?.textColor = colors.muted
+        welcomeLabel?.font = colors.font(size: 15 * zoom)
         content.background = colors.background
     }
 
     func settingsChanged() {
-        restyleWelcome()
+        outline?.zoom = app.settings.config.zoom
+        restyle()
         refreshBanner()
         let config = app.settings.config
         setOutline(visible: config.outline)

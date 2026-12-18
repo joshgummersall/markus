@@ -5,24 +5,76 @@ import MarkusCore
 final class OutlineController: NSViewController, NSTableViewDataSource, NSTableViewDelegate {
     var onSelect: (Heading) -> Void = { _ in }
     var headings: [Heading] = [] {
-        didSet { table.reloadData() }
+        didSet {
+            table.reloadData()
+            empty.isHidden = !headings.isEmpty
+        }
+    }
+
+    var colors: ThemeColors {
+        didSet { applyColors() }
+    }
+    /// The zoom setting, which sizes the text and the space around it.
+    var zoom = 1.0 {
+        didSet { applyColors() }
     }
 
     private let table = NSTableView()
+    private let scroll = NSScrollView()
+    private let empty = NSTextField(labelWithString: "No headings")
+
+    init(colors: ThemeColors) {
+        self.colors = colors
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    required init?(coder: NSCoder) { fatalError("Not used") }
 
     override func loadView() {
         table.addTableColumn(NSTableColumn(identifier: .init("title")))
         table.headerView = nil
-        table.style = .sourceList
+        table.style = .plain
         table.dataSource = self
         table.delegate = self
         table.target = self
         table.action = #selector(clicked)
-        let scroll = NSScrollView()
+        table.intercellSpacing = .zero
         scroll.documentView = table
-        scroll.drawsBackground = false
         scroll.hasVerticalScroller = true
-        view = scroll
+        scroll.automaticallyAdjustsContentInsets = false
+        scroll.contentInsets = NSEdgeInsets(top: 10, left: 0, bottom: 10, right: 0)
+        let box = NSView()
+        for part in [scroll, empty] {
+            part.translatesAutoresizingMaskIntoConstraints = false
+            box.addSubview(part)
+        }
+        NSLayoutConstraint.activate([
+            scroll.topAnchor.constraint(equalTo: box.topAnchor),
+            scroll.bottomAnchor.constraint(equalTo: box.bottomAnchor),
+            scroll.leadingAnchor.constraint(equalTo: box.leadingAnchor),
+            scroll.trailingAnchor.constraint(equalTo: box.trailingAnchor),
+            empty.centerXAnchor.constraint(equalTo: box.centerXAnchor),
+            empty.topAnchor.constraint(equalTo: box.topAnchor, constant: 24),
+        ])
+        empty.isHidden = !headings.isEmpty
+        view = box
+        applyColors()
+    }
+
+    private func applyColors() {
+        guard isViewLoaded else { return }
+        table.backgroundColor = colors.codeBackground
+        scroll.backgroundColor = colors.codeBackground
+        empty.font = colors.font(size: 13 * zoom)
+        empty.textColor = colors.muted
+        table.rowHeight = 26 * zoom
+        let inset = 10 * zoom
+        scroll.contentInsets = NSEdgeInsets(top: inset, left: 0, bottom: inset, right: 0)
+        table.reloadData()
+    }
+
+    func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
+        SelectedRow(colors: colors)
     }
 
     @objc private func clicked() {
@@ -37,16 +89,41 @@ final class OutlineController: NSViewController, NSTableViewDataSource, NSTableV
         let label = NSTextField(labelWithString: heading.title)
         label.lineBreakMode = .byTruncatingTail
         label.toolTip = heading.title
-        label.textColor = heading.level == top ? .labelColor : .secondaryLabelColor
+        label.font = colors.font(size: 13 * zoom)
+        label.textColor = heading.level == top ? colors.foreground : colors.muted
         label.translatesAutoresizingMaskIntoConstraints = false
         let cell = NSTableCellView()
         cell.addSubview(label)
         NSLayoutConstraint.activate([
-            label.leadingAnchor.constraint(equalTo: cell.leadingAnchor, constant: CGFloat(heading.level - top) * 12),
-            label.trailingAnchor.constraint(lessThanOrEqualTo: cell.trailingAnchor),
+            label.leadingAnchor.constraint(equalTo: cell.leadingAnchor, constant: (16 + CGFloat(heading.level - top) * 12) * zoom),
+            label.trailingAnchor.constraint(lessThanOrEqualTo: cell.trailingAnchor, constant: -12 * zoom),
             label.centerYAnchor.constraint(equalTo: cell.centerYAnchor),
         ])
         return cell
+    }
+}
+
+/// A selected heading has the border color behind it and the accent bar beside it, as on the home list.
+private final class SelectedRow: NSTableRowView {
+    private let colors: ThemeColors
+
+    init(colors: ThemeColors) {
+        self.colors = colors
+        super.init(frame: .zero)
+    }
+
+    required init?(coder: NSCoder) { fatalError("Not used") }
+
+    override func drawSelection(in dirtyRect: NSRect) {
+        colors.border.setFill()
+        bounds.fill()
+        colors.accent.setFill()
+        NSRect(x: 0, y: 0, width: 3, height: bounds.height).fill()
+    }
+
+    override var isEmphasized: Bool {
+        get { false }
+        set {}
     }
 }
 

@@ -14,6 +14,9 @@ public struct Config: Equatable, Sendable {
     public var remoteImages = true
     public var outline = false
     public var smooth = true
+    /// A CSS font list for text and headings, or nil for the theme's. `monoFont` is the same for code.
+    public var font: String?
+    public var monoFont: String?
 
     public static let zoomRange = 0.5...3.0
 
@@ -23,14 +26,25 @@ public struct Config: Equatable, Sendable {
         public let description: String
     }
 
+    /// The settings file. Settings about the page are under [view], and fonts are under [fonts].
     private struct File: Decodable {
-        var theme: String?
-        var appearance: String?
-        var zoom: Double?
         var editor: String?
         var remote_images: Bool?
-        var outline: Bool?
-        var smooth: Bool?
+        var view: View?
+        var fonts: Fonts?
+
+        struct View: Decodable {
+            var theme: String?
+            var appearance: String?
+            var zoom: Double?
+            var outline: Bool?
+            var smooth: Bool?
+        }
+
+        struct Fonts: Decodable {
+            var base: String?
+            var mono: String?
+        }
     }
 
     public init(toml: String) throws {
@@ -43,33 +57,53 @@ public struct Config: Equatable, Sendable {
         } catch {
             throw Invalid(description: "\(error)")
         }
-        if let name = file.theme {
-            guard Theme.isValidName(name) else { throw Invalid(description: "theme must be a name, not a path") }
+        editor = file.editor ?? editor
+        remoteImages = file.remote_images ?? remoteImages
+        let view = file.view ?? File.View()
+        if let name = view.theme {
+            guard Theme.isValidName(name) else { throw Invalid(description: "view.theme must be a name, not a path") }
             theme = name
         }
-        if let value = file.appearance {
+        if let value = view.appearance {
             guard let parsed = Appearance(rawValue: value) else {
-                throw Invalid(description: "appearance must be \"system\", \"light\" or \"dark\"")
+                throw Invalid(description: "view.appearance must be \"system\", \"light\" or \"dark\"")
             }
             appearance = parsed
         }
-        if let value = file.zoom {
+        if let value = view.zoom {
             guard Self.zoomRange.contains(value) else {
-                throw Invalid(description: "zoom must be from 0.5 to 3.0")
+                throw Invalid(description: "view.zoom must be from 0.5 to 3.0")
             }
             zoom = value
         }
-        editor = file.editor ?? editor
-        remoteImages = file.remote_images ?? remoteImages
-        outline = file.outline ?? outline
-        smooth = file.smooth ?? smooth
+        outline = view.outline ?? outline
+        smooth = view.smooth ?? smooth
+        font = try Self.fontList(file.fonts?.base, key: "fonts.base")
+        monoFont = try Self.fontList(file.fonts?.mono, key: "fonts.mono")
+    }
+
+    private static func fontList(_ value: String?, key: String) throws -> String? {
+        guard let value = value?.trimmingCharacters(in: .whitespaces), !value.isEmpty else { return nil }
+        guard Theme.isValidFontList(value) else {
+            throw Invalid(description: "\(key) must be font names separated by commas, such as \"Menlo, monospace\"")
+        }
+        return value
     }
 
     /// Written only when the user opens settings and has no file yet.
     public static let template = """
         # Markus settings. Saved changes apply immediately.
         # Markus never edits this file. Menu choices last until you quit.
+        # Keys before the first [table] header are general. Keys after a header belong to that table.
 
+        # App that "Open in Editor" uses, such as "VimR".
+        # "default" uses your default app for plain text.
+        editor = "default"
+
+        # Load images from the web. Their servers can see when you open a document.
+        remote_images = true
+
+        [view]
         # "writer", "tokyo-night",
         # or the name of a file in themes/ without ".css"
         theme = "writer"
@@ -80,19 +114,16 @@ public struct Config: Equatable, Sendable {
         # Text size, from 0.5 to 3.0
         zoom = 1.0
 
-        # App that "Open in Editor" uses, such as "VimR".
-        # "default" uses your default app for plain text.
-        editor = "default"
-
-        # Load images from the web. Their servers can see when you open a document.
-        remote_images = true
-
         # Show the outline beside the document. Command-B shows or hides it.
         outline = false
 
         # Glide when keys move the page. false jumps instead.
         smooth = true
 
+        # Fonts, as lists of names. They replace the theme's fonts.
+        [fonts]
+        # base = "Charter, Georgia, serif"
+        # mono = "JetBrains Mono, Menlo, monospace"
         """
 }
 
@@ -128,6 +159,22 @@ public enum Theme {
         guard let darkRange else { return settings(css[...]) }
         let light = settings(css[..<darkRange.lowerBound] + css[darkRange.upperBound...])
         return dark ? light.merging(settings(css[darkRange]), uniquingKeysWith: { $1 }) : light
+    }
+
+    /// Whether text is safe to use as a CSS font list: names, quotes and commas, and nothing that
+    /// could end the rule or load a file.
+    public static func isValidFontList(_ text: String) -> Bool {
+        text.count <= 300 && !loadsResources(text) && text.allSatisfy { !"{}();<>\\/@\n\r".contains($0) }
+    }
+
+    /// The font names of a CSS font stack, in order, without quotes and without generic names such as "monospace".
+    public static func fontFamilies(in stack: String) -> [String] {
+        let generic: Set = ["serif", "sans-serif", "monospace", "cursive", "fantasy", "system-ui", "ui-serif",
+                            "ui-sans-serif", "ui-monospace", "ui-rounded", "-apple-system", "emoji", "math"]
+        return stack.split(separator: ",").compactMap { part in
+            let name = part.trimmingCharacters(in: .whitespaces).trimmingCharacters(in: CharacterSet(charactersIn: "\"'"))
+            return name.isEmpty || generic.contains(name.lowercased()) || name.hasPrefix("var(") ? nil : name
+        }
     }
 
     /// The red, green and blue of "#rgb" or "#rrggbb", from 0 to 1. Other values give nil.

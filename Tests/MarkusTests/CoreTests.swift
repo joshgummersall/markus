@@ -105,14 +105,16 @@ final class TemporaryFolder {
     @Test func readsEverySetting() throws {
         let config = try Config(toml: """
             # comment
+            editor = "VimR"
+            remote_images = false
+            unknown = [1, 2]
+
+            [view]
             theme = "serif"
             appearance = "dark"
             zoom = 1.5
-            editor = "VimR"
-            remote_images = false
             outline = true
             smooth = false
-            unknown = [1, 2]
             """)
         #expect(config.theme == "serif")
         #expect(config.appearance == .dark)
@@ -121,6 +123,18 @@ final class TemporaryFolder {
         #expect(config.remoteImages == false)
         #expect(config.outline)
         #expect(!config.smooth)
+    }
+
+    @Test func readsFonts() throws {
+        let config = try Config(toml: "[fonts]\nbase = \"Charter, 'Iowan Old Style', serif\"\nmono = \"Menlo, monospace\"")
+        #expect(config.font == "Charter, 'Iowan Old Style', serif")
+        #expect(config.monoFont == "Menlo, monospace")
+        #expect(try Config(toml: "[fonts]\nbase = \"\"").font == nil)
+    }
+
+    @Test(arguments: ["a; b", "a } body { x", "url(x)", "a /* b", "a\\b", "<a>"])
+    func refusesFontsThatCouldBreakTheStyle(_ value: String) {
+        #expect(throws: Config.Invalid.self) { try Config(toml: "[fonts]\nbase = \"\(value.replacing("\\", with: "\\\\"))\"") }
     }
 
     @Test func templateMatchesDefaults() throws {
@@ -135,16 +149,19 @@ final class TemporaryFolder {
         #expect(Theme.rgb(hex: "#ff8000")?.green == 128.0 / 255)
         #expect(Theme.rgb(hex: "#f00")?.red == 1)
         #expect(Theme.rgb(hex: "red") == nil)
+        #expect(Theme.fontFamilies(in: "\"iA Writer Quattro V\", 'IBM Plex Mono', ui-monospace, Menlo, monospace")
+            == ["iA Writer Quattro V", "IBM Plex Mono", "Menlo"])
         #expect(Theme.title("writer") == "Writer")
         #expect(Theme.title("solarized-dark") == "Solarized Dark")
     }
 
     @Test func acceptsWholeNumberZoom() throws {
-        #expect(try Config(toml: "zoom = 2").zoom == 2)
+        #expect(try Config(toml: "[view]\nzoom = 2").zoom == 2)
     }
 
     @Test(arguments: [
-        "theme = ", "theme = 3", "theme = \"../x\"", "appearance = \"blue\"", "zoom = 9", "remote_images = \"no\"",
+        "[view]\ntheme = ", "[view]\ntheme = 3", "[view]\ntheme = \"../x\"", "[view]\nappearance = \"blue\"",
+        "[view]\nzoom = 9", "remote_images = \"no\"", "[fonts]\nmono = 3",
     ])
     func rejectsBadValues(_ toml: String) {
         #expect(throws: Config.Invalid.self) { try Config(toml: toml) }
