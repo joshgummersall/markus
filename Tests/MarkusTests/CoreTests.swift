@@ -111,6 +111,7 @@ final class TemporaryFolder {
             editor = "VimR"
             remote_images = false
             outline = true
+            smooth = false
             unknown = [1, 2]
             """)
         #expect(config.theme == "serif")
@@ -119,6 +120,7 @@ final class TemporaryFolder {
         #expect(config.editor == "VimR")
         #expect(config.remoteImages == false)
         #expect(config.outline)
+        #expect(!config.smooth)
     }
 
     @Test func templateMatchesDefaults() throws {

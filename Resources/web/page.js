@@ -363,6 +363,7 @@ const markus = (() => {
   const HOLD_RAMP = 1_000; // Milliseconds to reach full speed
   const HOLD_SPEED = 2.5;
   let heldSince = 0;
+  let smooth = true; // From the smooth setting.
 
   function glide(distance) {
     const now = performance.now();
@@ -382,7 +383,7 @@ const markus = (() => {
     }
     goal = Math.max(0, Math.min(limit, y));
     const moves = isMoving || goal !== window.scrollY;
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (!smooth || matchMedia("(prefers-reduced-motion: reduce)").matches) {
       window.scrollTo(window.scrollX, goal);
       goal = null;
     } else if (!isMoving) {
@@ -657,6 +658,7 @@ const markus = (() => {
 
   return {
     render, scrollToAnchor, scrollTo, scrollLines, scrollHalfPages, scrollToEdge, scrollToHeading, finishGlide,
+    setSmooth: (value) => { smooth = value; },
     showHints, typeHint, hideHints, find, clearFind,
     setTheme,
     painted: () => new Promise((done) => {

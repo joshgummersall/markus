@@ -122,6 +122,8 @@ final class Page: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         await call("markus.setTheme(css)", ["css": css])
     }
 
+    func setSmooth(_ smooth: Bool) async { await call("markus.setSmooth(smooth)", ["smooth": smooth]) }
+
     func scroll(to y: Double) async { await call("markus.scrollTo(y)", ["y": y]) }
     func painted() async { await call("await markus.painted()") }
 

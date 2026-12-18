@@ -260,7 +260,10 @@ final class Tab: NSObject, NSWindowDelegate {
             return
         }
         page.webView.pageZoom = config.zoom
-        Task { await page.setTheme(app.settings.themeCSS) }
+        Task {
+            await page.setTheme(app.settings.themeCSS)
+            await page.setSmooth(config.smooth)
+        }
         if remoteImages != config.remoteImages {
             remoteImages = config.remoteImages
             shownData = nil

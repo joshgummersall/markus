@@ -13,6 +13,7 @@ public struct Config: Equatable, Sendable {
     public var editor = "default"
     public var remoteImages = true
     public var outline = false
+    public var smooth = true
 
     public static let zoomRange = 0.5...3.0
 
@@ -29,6 +30,7 @@ public struct Config: Equatable, Sendable {
         var editor: String?
         var remote_images: Bool?
         var outline: Bool?
+        var smooth: Bool?
     }
 
     public init(toml: String) throws {
@@ -60,6 +62,7 @@ public struct Config: Equatable, Sendable {
         editor = file.editor ?? editor
         remoteImages = file.remote_images ?? remoteImages
         outline = file.outline ?? outline
+        smooth = file.smooth ?? smooth
     }
 
     /// Written only when the user opens settings and has no file yet.
@@ -86,6 +89,9 @@ public struct Config: Equatable, Sendable {
 
         # Show the outline beside the document. Command-B shows or hides it.
         outline = false
+
+        # Glide when keys move the page. false jumps instead.
+        smooth = true
 
         """
 }

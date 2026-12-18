@@ -212,6 +212,13 @@ final class PageHarness: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
         #expect(try await page.run("return markus.scrollToEdge(false)") as? Bool == false)
     }
 
+    @Test func jumpsWhenSmoothIsOff() async throws {
+        let page = try await PageHarness()
+        try await page.render(String(repeating: "x\n\n", count: 200))
+        try await page.run("markus.setSmooth(false); markus.scrollToEdge(true); markus.scrollLines(-1)")
+        #expect(try await page.run("return Math.abs(scrollY + innerHeight + 60 - document.documentElement.scrollHeight) < 2") as? Bool == true)
+    }
+
     @Test func followsLinkHints() async throws {
         let page = try await PageHarness()
         try await page.render("plain")

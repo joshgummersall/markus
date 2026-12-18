@@ -76,6 +76,7 @@ zoom = 1.0
 editor = "default"      # or an app name, such as "VimR"
 remote_images = true
 outline = false         # true shows the outline at launch
+smooth = true           # false makes keys jump instead of glide
 ```
 
 Markus never edits this file, so it is safe to keep in chezmoi or another dotfile manager. Choices in the View menu last until you quit. Open tabs and other state are in `~/Library/Application Support/Markus`.
