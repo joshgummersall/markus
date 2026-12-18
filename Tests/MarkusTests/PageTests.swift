@@ -179,6 +179,19 @@ final class PageHarness: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
         #expect(page.messages.contains { $0["type"] as? String == "anchor" && $0["anchor"] as? String == "far" })
     }
 
+    @Test func landsOnAFarHeadingWhenBlocksAreTall() async throws {
+        let page = try await PageHarness()
+        // Blocks far from the screen skip layout, so their heights are guesses until they come near.
+        let tall = String(repeating: "several words that wrap ", count: 120)
+        let text = (0..<80).map { "\($0) \(tall)" }.joined(separator: "\n\n") + "\n\n# Far\n\nend\n"
+        try await page.render(text)
+        #expect(try await page.run("return markus.scrollToAnchor('far')") as? String == "moved")
+        try await Task.sleep(for: .milliseconds(600))
+        let top = try await page.run("return document.querySelector('[data-anchor=far]').getBoundingClientRect().top") as? Double
+        let height = try await page.run("return innerHeight") as? Double ?? 0
+        #expect((top ?? -1) >= 0 && (top ?? height) < height)
+    }
+
     @Test func scrollsToALineOfASourceFile() async throws {
         let page = try await PageHarness()
         let text = (1...500).map { "line \($0)" }.joined(separator: "\n") + "\n"
