@@ -1,4 +1,5 @@
 import Foundation
+import JavaScriptCore
 import Testing
 @testable import MarkusCore
 
@@ -53,9 +54,50 @@ final class TemporaryFolder {
         #expect(Renderer.withoutFrontMatter(text) == text)
     }
 
+    @Test func refusesFilesOverTheSizeLimit() throws {
+        let folder = try TemporaryFolder()
+        let small = try folder.write("small.json")
+        #expect(try Renderer.read(small) == Data("x".utf8))
+        let large = try folder.write("large.json")
+        try Data(count: Renderer.sizeLimit + 1).write(to: large)
+        #expect(throws: Renderer.TooLarge.self) { try Renderer.read(large) }
+        let link = folder.url.appending(path: "link.json")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: large)
+        #expect(throws: Renderer.TooLarge.self) { try Renderer.read(link) }
+    }
+
     @Test func showsTextFilesLiterally() {
         let html = Renderer.html(for: Data("# <b>&".utf8), at: URL(filePath: "/a.txt"))
         #expect(html == "<pre class=\"plain\">\n# &lt;b&gt;&amp;</pre>")
+    }
+
+    @Test(arguments: [("a.JS", "javascript"), ("x/Makefile", "makefile"), (".zshrc", "bash"), ("b.tsx", "typescript")])
+    func showsSourceFilesAsCode(_ name: String, _ language: String) {
+        let html = Renderer.html(for: Data("\na <b>".utf8), at: URL(filePath: "/" + name))
+        #expect(html == "<pre class=\"source\"><code class=\"language-\(language)\">\na &lt;b&gt;</code></pre>")
+    }
+
+    @Test(arguments: [("#!/bin/sh\necho", "bash"), ("#!/usr/bin/env python3", "python"),
+                      ("#!/usr/bin/env -S node --flag\n", "javascript"), ("#!/usr/bin/zsh -f", "bash")])
+    func readsTheLanguageOfAScript(_ text: String, _ language: String) {
+        #expect(Renderer.language(forScript: text) == language)
+        #expect(Renderer.html(for: Data(text.utf8), at: URL(filePath: "/bin/tool")).contains("language-\(language)"))
+    }
+
+    @Test(arguments: ["#!/usr/bin/env unknown", "#!", "no shebang"])
+    func leavesOtherScriptsPlain(_ text: String) {
+        #expect(Renderer.language(forScript: text) == nil)
+    }
+
+    /// Every language that the app names must be in the bundled highlight.js.
+    @Test func namesOnlyBundledLanguages() throws {
+        let web = URL(filePath: #filePath).appending(path: "../../../Resources/web").standardizedFileURL
+        let context = JSContext()!
+        context.evaluateScript(try String(contentsOf: web.appending(path: "highlight.js"), encoding: .utf8))
+        let names = Set(Renderer.languagesByExtension.values).union(Renderer.languagesByName.values)
+        for name in names {
+            #expect(context.evaluateScript("!!hljs.getLanguage('\(name)')").toBool(), "\(name)")
+        }
     }
 }
 
@@ -122,19 +164,21 @@ final class TemporaryFolder {
     @Test func opensDocumentsInMarkus() throws {
         let file = try folder.write("a file.md")
         #expect(LinkAction(URL(string: file.absoluteString + "#the-part")!) == .openDocument(file, anchor: "the-part"))
-        let text = try folder.write("a.txt")
-        #expect(LinkAction(text) == .openDocument(text, anchor: nil))
+        for name in ["a.txt", "a.swift", "a.sh", "a.py", "Makefile", ".zshrc"] {
+            let file = try folder.write(name)
+            #expect(LinkAction(file) == .openDocument(file, anchor: nil), "\(name)")
+        }
     }
 
     @Test func opensSafeFilesInTheirDefaultApp() throws {
-        for name in ["a.pdf", "a.png", "a.csv", "a.swift"] {
+        for name in ["a.pdf", "a.png", "a.csv", "a.html", "a.svg"] {
             let file = try folder.write(name)
             #expect(LinkAction(file) == .openDefaultApp(file), "\(name)")
         }
     }
 
     @Test func revealsAnythingThatCouldRun() throws {
-        for name in ["a.command", "a.sh", "a.py", "a.terminal", "a.webloc", "a.fileloc", "a.pkg", "a.unknown",
+        for name in ["a.command", "a.terminal", "a.webloc", "a.fileloc", "a.pkg", "a.unknown",
                      "a.jnlp", "a.provisionprofile", "a.mobileconfig", "a.mobile", "a.configprofile", "a.m3u", "a.m3u8", "a.pls"] {
             let file = try folder.write(name)
             #expect(LinkAction(file) == .reveal(file), "\(name)")

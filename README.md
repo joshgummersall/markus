@@ -6,6 +6,7 @@ A fast, native Mac app for reading Markdown.
 - Native tabs, with back and forward history in each tab
 - Light and dark mode, and themes in plain CSS
 - Find, zoom, a heading outline and highlighted code
+- Source files too, such as JavaScript, shell and Python, with highlighting
 - Read-only: ⌘E opens the file in your editor
 
 ## Install
@@ -58,7 +59,7 @@ Vim-style keys also work. Press `?`, or choose Help > Keyboard Shortcuts, to see
 | `x` `X` | Close the tab, reopen a closed tab |
 | `o`, `yy` | Show the outline, copy the file's path |
 
-Links to Markdown and text files open in the same tab. Web links open in your browser. Other documents open in their default app. Folders, apps and scripts are only shown in Finder.
+Links to Markdown, text and source files open in the same tab, and scripts show as text. Web links open in your browser. Other documents open in their default app. Folders, apps and other files that could run are only shown in Finder.
 
 Scripts in documents never run. Footnotes show as plain text [for now](https://github.com/joshgummersall/markus/issues/1).
 

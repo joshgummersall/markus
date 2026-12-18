@@ -28,7 +28,8 @@ final class Page: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
 
     private static let world = PageWorld.shared
     private static let shell = resource("page.html").replacing("/*BASE*/", with: resource("base.css"))
-    private static let scripts = [resource("highlight.js"), resource("page.js")]
+    private static let script = PageShell.script(
+        page: resource("page.js"), worker: resource("highlight.js") + "\n" + resource("highlight-worker.js"))
     private var css: String
     private var remoteImages: Bool
     private var loading: WKNavigation?
@@ -68,10 +69,8 @@ final class Page: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         configuration.defaultWebpagePreferences.allowsContentJavaScript = false
         configuration.websiteDataStore = .nonPersistent()
         configuration.setURLSchemeHandler(LocalImages(), forURLScheme: "markus-file")
-        for source in Self.scripts {
-            configuration.userContentController.addUserScript(
-                WKUserScript(source: source, injectionTime: .atDocumentEnd, forMainFrameOnly: true, in: Self.world))
-        }
+        configuration.userContentController.addUserScript(
+            WKUserScript(source: Self.script, injectionTime: .atDocumentEnd, forMainFrameOnly: true, in: Self.world))
         webView = PageWebView(frame: NSRect(x: 0, y: 0, width: 900, height: 900), configuration: configuration)
         super.init()
         configuration.userContentController.add(WeakHandler(self), contentWorld: Self.world, name: "markus")

@@ -144,7 +144,7 @@ final class Tab: NSObject, NSWindowDelegate {
     }
 
     private func welcome() -> NSView {
-        let label = NSTextField(labelWithString: "Drop a Markdown file here, or press ⌘O")
+        let label = NSTextField(labelWithString: "Drop a Markdown or source file here, or press ⌘O")
         label.textColor = .secondaryLabelColor
         label.font = .systemFont(ofSize: 15)
         let box = NSView()
@@ -246,7 +246,7 @@ final class Tab: NSObject, NSWindowDelegate {
         _ url: URL, unless shown: Data?
     ) async -> Result<(data: Data, html: String)?, any Error> {
         Result {
-            let data = try Data(contentsOf: url)
+            let data = try Renderer.read(url)
             return data == shown ? nil : (data, Renderer.html(for: data, at: url))
         }
     }

@@ -131,27 +131,65 @@ const markus = (() => {
 
   // ---- Code blocks ----
 
-  // Some crafted blocks take highlight.js a time that grows with the square of their length.
-  const HIGHLIGHT_LIMIT = 10_000;
-  // Many such blocks together could still keep the page busy, so each render has a time limit.
-  const HIGHLIGHT_TIME = 2_000; // Milliseconds
-  let highlightTime = 0;
+  // highlight.js runs in a worker, so a slow block cannot freeze the page. Some crafted blocks take
+  // it a time that grows with the square of their length, so a block that takes longer than this
+  // stays plain, and a new worker takes the rest. A source file of 1 MB takes about 2 seconds.
+  const HIGHLIGHT_TIME = 3_000; // Milliseconds
+  const workerURL = URL.createObjectURL(new Blob([HIGHLIGHT_WORKER], { type: "text/javascript" }));
+  let worker = null;
+  let waiting = []; // Code elements, in the order they came near the screen.
+  let job = null; // { id, code, text, timer }
+  let jobCount = 0;
+
+  function startWorker() {
+    const started = new Worker(workerURL);
+    started.onmessage = ({ data: { id, html } }) => {
+      if (id !== job?.id) return;
+      const { code, text, timer } = job;
+      clearTimeout(timer);
+      job = null;
+      if (html !== null && code.isConnected && code.textContent === text) {
+        code.innerHTML = html;
+        refreshFind();
+      }
+      highlightNext();
+    };
+    return started;
+  }
+
+  function stopHighlighting() {
+    if (!job) return;
+    clearTimeout(job.timer);
+    worker.terminate();
+    worker = job = null;
+  }
+
+  function highlightNext() {
+    if (job) return;
+    let code;
+    do code = waiting.shift(); while (code && !code.isConnected);
+    if (!code) return;
+    worker ??= startWorker();
+    const id = ++jobCount;
+    const timer = setTimeout(() => {
+      stopHighlighting();
+      highlightNext();
+    }, HIGHLIGHT_TIME);
+    job = { id, code, text: code.textContent, timer };
+    worker.postMessage({ id, text: job.text, language: code.dataset.language });
+  }
 
   // Highlights a block only when it is near the screen, which keeps long documents fast.
   const highlighter = new IntersectionObserver((entries) => {
-    let changed = false;
     for (const { isIntersecting, target } of entries) {
       if (!isIntersecting) continue;
       highlighter.unobserve(target);
       const language = /(?:^|\s)language-([^\s]+)/.exec(target.className)?.[1];
-      if (!language || !hljs.getLanguage(language) || target.textContent.length > HIGHLIGHT_LIMIT) continue;
-      if (highlightTime > HIGHLIGHT_TIME) continue;
-      const start = performance.now();
-      target.innerHTML = hljs.highlight(target.textContent, { language, ignoreIllegals: true }).value;
-      highlightTime += performance.now() - start;
-      changed = true;
+      if (!language) continue;
+      target.dataset.language = language;
+      waiting.push(target);
     }
-    if (changed) refreshFind();
+    highlightNext();
   }, { rootMargin: "1000px" });
 
   function decorate(block) {
@@ -164,6 +202,9 @@ const markus = (() => {
         for (const line of code.querySelectorAll("br")) line.replaceWith("\n");
         code.textContent = code.textContent;
       }
+      highlighter.observe(code);
+      // A whole source file needs no Copy button: Select All and Copy work.
+      if (pre.classList.contains("source")) continue;
       const frame = document.createElement("div");
       frame.className = "markus-code";
       const button = document.createElement("button");
@@ -171,7 +212,6 @@ const markus = (() => {
       button.textContent = "Copy";
       pre.replaceWith(frame);
       frame.append(pre, button);
-      highlighter.observe(code);
     }
   }
 
@@ -239,8 +279,9 @@ const markus = (() => {
   // `isNew` means a different document, so nothing on the page is worth keeping.
   function render(html, options) {
     hideHints();
-    highlightTime = 0;
     if (options.isNew) {
+      waiting = [];
+      stopHighlighting();
       document.querySelector("article").replaceChildren();
       shown = [];
       clearFind();

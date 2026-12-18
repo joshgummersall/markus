@@ -28,7 +28,7 @@ public enum LinkAction: Equatable, Sendable {
             return .missing(file.lastPathComponent)
         }
         guard values.isRegularFile == true else { return .reveal(file) }
-        if Renderer.isMarkdown(file) || file.pathExtension.lowercased() == "txt" {
+        if Renderer.isViewable(file) {
             return .openDocument(file, anchor: url.fragment(percentEncoded: false))
         }
         return isSafeToOpen(target, type: values.contentType) ? .openDefaultApp(file) : .reveal(file)

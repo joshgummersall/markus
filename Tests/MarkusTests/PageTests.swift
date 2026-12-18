@@ -15,11 +15,11 @@ final class PageHarness: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
         let web = URL(filePath: #filePath).appending(path: "../../../Resources/web").standardizedFileURL
         let configuration = WKWebViewConfiguration()
         configuration.defaultWebpagePreferences.allowsContentJavaScript = false
-        for name in ["highlight.js", "page.js"] {
-            configuration.userContentController.addUserScript(WKUserScript(
-                source: try String(contentsOf: web.appending(path: name), encoding: .utf8),
-                injectionTime: .atDocumentEnd, forMainFrameOnly: true, in: world))
-        }
+        let read = { (name: String) in try String(contentsOf: web.appending(path: name), encoding: .utf8) }
+        let script = PageShell.script(
+            page: try read("page.js"), worker: try read("highlight.js") + "\n" + read("highlight-worker.js"))
+        configuration.userContentController.addUserScript(
+            WKUserScript(source: script, injectionTime: .atDocumentEnd, forMainFrameOnly: true, in: world))
         webView = WKWebView(frame: NSRect(x: 0, y: 0, width: width, height: 600), configuration: configuration)
         super.init()
         configuration.userContentController.add(self, contentWorld: world, name: "markus")
@@ -119,6 +119,19 @@ final class PageHarness: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
         let html = try await page.content()
         #expect(html.contains("hljs-keyword"))
         #expect(html.contains("&lt;b&gt;"))
+    }
+
+    @Test func highlightsAWholeSourceFile() async throws {
+        let page = try await PageHarness()
+        let text = String(repeating: "let value = \"<b>\" // note\n", count: 5_000)
+        try await page.run("markus.render(html, { base: 'file:///a.swift', remoteImages: true, isNew: true })",
+                           ["html": Renderer.code(text, language: "swift")])
+        let count = "return document.querySelectorAll('article .hljs-keyword').length"
+        for _ in 0..<300 where try await page.run(count) as? Int != 5_000 {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(try await page.run(count) as? Int == 5_000)
+        #expect(try await page.run("return document.querySelector('article code').textContent") as? String == text)
     }
 
     @Test func updatesOnlyChangedBlocksAndKeepsThePlace() async throws {
@@ -377,10 +390,10 @@ final class PageHarness: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
         #expect(try await page.content().contains("hljs-keyword"))
     }
 
-    @Test func doesNotHighlightHugeBlocks() async throws {
+    @Test func leavesASlowBlockPlainAndGoesOn() async throws {
         let page = try await PageHarness()
         try await page.render("```perl\n" + String(repeating: "m{", count: 60_000) + "\n```\n\n```swift\nlet a = 1\n```")
-        for _ in 0..<100 where try await !page.content().contains("hljs-keyword") {
+        for _ in 0..<300 where try await !page.content().contains("hljs-keyword") {
             try await Task.sleep(for: .milliseconds(20))
         }
         #expect(try await page.run("return document.querySelector('code').children.length") as? Int == 0)

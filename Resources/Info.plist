@@ -29,7 +29,7 @@
       <key>CFBundleTypeName</key><string>Text document</string>
       <key>CFBundleTypeRole</key><string>Viewer</string>
       <key>LSHandlerRank</key><string>Alternate</string>
-      <key>LSItemContentTypes</key><array><string>public.plain-text</string></array>
+      <key>LSItemContentTypes</key><array><string>public.plain-text</string><string>public.json</string><string>public.yaml</string><string>public.xml</string></array>
     </dict>
   </array>
   <key>UTImportedTypeDeclarations</key>

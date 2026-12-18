@@ -233,7 +233,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     @objc func openDocument(_ sender: Any?) {
         let panel = NSOpenPanel()
         panel.allowsMultipleSelection = true
-        panel.allowedContentTypes = Self.markdownTypes + [.plainText]
+        panel.allowedContentTypes = Self.markdownTypes + [.plainText, .json, .yaml, .xml]
         if panel.runModal() == .OK { open(panel.urls) }
     }
 
