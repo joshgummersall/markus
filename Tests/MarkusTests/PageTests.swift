@@ -201,6 +201,30 @@ final class PageHarness: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
         #expect(try await page.run("return document.querySelectorAll('.markus-line').length") as? Int == 0)
     }
 
+    @Test func scrollsToALineOfAMarkdownFile() async throws {
+        let page = try await PageHarness()
+        // Front matter takes four lines, so the last paragraph is on line 1004.
+        let text = "---\ntitle: Hi\n---\n\n" + (1...500).map { "paragraph \($0)\n" }.joined(separator: "\n")
+        try await page.run("markus.render(html, { base: 'file:///a.md', remoteImages: true, isNew: true })",
+                           ["html": Renderer.markdown(text)])
+        #expect(try await page.run("return markus.scrollToAnchor('L504')") as? String == "moved")
+        #expect(try await page.run("return window.scrollY") as? Double ?? 0 > 1000)
+        #expect(try await page.run("return document.querySelector('.markus-line') !== null") as? Bool == true)
+        #expect(try await page.run("return markus.scrollToAnchor('L1')") as? String == "moved")
+        #expect(try await page.run("return window.scrollY") as? Double == 0)
+    }
+
+    @Test func keepsLinesRightAfterAnEdit() async throws {
+        let page = try await PageHarness()
+        let paragraphs = (1...50).map { "Paragraph \($0)" }
+        try await page.render(paragraphs.joined(separator: "\n\n"))
+        try await page.run("window.kept = document.querySelectorAll('p')[40]")
+        try await page.render((["Added"] + paragraphs).joined(separator: "\n\n"))
+        #expect(try await page.run("return kept.isConnected") as? Bool == true)
+        // Paragraph 41 is the 42nd after the new one, on line 83.
+        #expect(try await page.run("return kept.dataset.sourcepos.split(':')[0]") as? String == "83")
+    }
+
     @Test func movingDownKeepsTheSidewaysPlace() async throws {
         let page = try await PageHarness()
         let line = String(repeating: "x", count: 500) + "\n"

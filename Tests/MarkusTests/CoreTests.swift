@@ -30,7 +30,7 @@ final class TemporaryFolder {
 
             ~~old~~ https://example.com
             """)
-        #expect(html.contains("<table>"))
+        #expect(html.contains("<table"))
         #expect(html.contains("align=\"right\""))
         #expect(html.contains("type=\"checkbox\" checked"))
         #expect(html.contains("<del>old</del>"))

@@ -4,7 +4,7 @@
 app="$(dirname "$(realpath "$0")")/../../.."
 case "$1" in
   -h|--help)
-    echo "Usage: markus [FILE[:LINE]...]"
+    echo "Usage: markus [FILE[:LINE|#HEADING]...]"
     echo "       markus --make-default   Open Markdown files in Markus by default"
     echo "       markus --version        Show the version"
     exit 0 ;;
@@ -19,8 +19,14 @@ found=0
 for file in "$@"; do
   shift
   line=
+  anchor=
+  # A name that is not a file and has #NAME means that heading (or #L42, that line) of the file before it.
+  if [ ! -f "$file" ] && [ "${file#*#}" != "$file" ]; then
+    anchor="${file#*#}"
+    file="${file%%#*}"
+  fi
   # A name that is not a file and ends in :NUMBER means that line of the file before it.
-  if [ ! -f "$file" ]; then
+  if [ ! -f "$file" ] && [ -z "$anchor" ]; then
     tail="${file##*:}"
     case "$tail" in
       ""|*[!0-9]*) ;;
@@ -29,9 +35,11 @@ for file in "$@"; do
   fi
   if [ -f "$file" ]; then
     case "$file" in /*) ;; *) file="$PWD/$file" ;; esac
-    if [ -n "$line" ]; then
-      # open drops a line from a file URL, so the app gets it in a markus: URL.
-      file="markus://open?line=$line&path=$(printf %s "$file" | sed 's/%/%25/g; s/ /%20/g; s/#/%23/g; s/?/%3F/g; s/&/%26/g; s/+/%2B/g; s/=/%3D/g')"
+    if [ -n "$line" ] || [ -n "$anchor" ]; then
+      # open drops a line or heading from a file URL, so the app gets it in a markus: URL.
+      encode() { printf %s "$1" | perl -pe 's/([^A-Za-z0-9._~\/-])/sprintf("%%%02X", ord($1))/ge'; }
+      file="markus://open?path=$(encode "$file")"
+      if [ -n "$line" ]; then file="$file&line=$line"; else file="$file&anchor=$(encode "$anchor")"; fi
     fi
     set -- "$@" "$file"
     found=1

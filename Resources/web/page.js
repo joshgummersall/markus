@@ -34,7 +34,7 @@ const markus = (() => {
       "tfoot th thead tr tt u ul var wbr").split(" "));
   const ATTRIBUTES = new Set(
     ("href src srcset media alt title width height align valign colspan rowspan open checked start " +
-      "reversed value id name lang dir class datetime aria-label aria-hidden").split(" "));
+      "reversed value id name lang dir class datetime aria-label aria-hidden data-sourcepos").split(" "));
 
   function resolve(value, base) {
     try { return new URL(value, base); } catch { return null; }
@@ -232,11 +232,24 @@ const markus = (() => {
     return nodes
       .filter((node) => node.nodeType === 1 || (node.nodeType === 3 && node.data.trim()))
       .map((node) => {
-        if (node.nodeType === 1) return { key: node.outerHTML, node };
+        // Lines move when text above a block changes, and that is not a change to the block.
+        if (node.nodeType === 1) return { key: node.outerHTML.replace(SOURCEPOS, ""), node };
         const span = document.createElement("span");
         span.textContent = node.data;
         return { key: span.outerHTML, node: span };
       });
+  }
+
+  const SOURCEPOS = / data-sourcepos="[^"]*"/g;
+
+  // Gives a block that stays the lines of its new copy, which has the same shape.
+  function moveLines(kept, fresh) {
+    if (kept.nodeType !== 1 || kept.dataset.sourcepos === fresh.dataset.sourcepos) return;
+    const now = fresh.querySelectorAll("[data-sourcepos]");
+    kept.querySelectorAll("[data-sourcepos]").forEach((element, index) => {
+      element.dataset.sourcepos = now[index].dataset.sourcepos;
+    });
+    if (fresh.dataset.sourcepos) kept.dataset.sourcepos = fresh.dataset.sourcepos;
   }
 
   // Replaces only the blocks that changed, so the rest keep their images, highlighting and place.
@@ -267,11 +280,14 @@ const markus = (() => {
       } else {
         for (const { node } of old.slice(position, index)) node.remove();
         old[index].node.before(fragment);
+        moveLines(old[index].node, block.node);
         middle.push(old[index]);
         position = index + 1;
       }
     }
     for (const { node } of old.slice(position)) node.remove();
+    for (let i = 0; i < start; i++) moveLines(shown[i].node, next[i].node);
+    for (let i = 1; i <= end; i++) moveLines(shown[shown.length - i].node, next[next.length - i].node);
     article.insertBefore(fragment, end ? shown[shown.length - end].node : null);
     shown = [...shown.slice(0, start), ...middle, ...shown.slice(shown.length - end)];
   }
@@ -331,10 +347,24 @@ const markus = (() => {
     return null;
   }
 
+  // The box of the block that holds line `number` of a Markdown file: the last block that starts on
+  // or before it. Null when the file has no such block.
+  function blockBox(number) {
+    const elements = document.querySelectorAll("[data-sourcepos]");
+    let found = elements[0];
+    for (const element of elements) {
+      if (Number.parseInt(element.dataset.sourcepos, 10) > number) break;
+      found = element;
+    }
+    if (!found) return null;
+    const rect = found.getBoundingClientRect();
+    return { top: rect.top + window.scrollY, height: rect.height };
+  }
+
   // A band behind the line that was asked for. It stays until Escape.
   function markLine({ top, height }) {
     clearLine();
-    const pre = document.querySelector("pre.source");
+    const pre = document.querySelector("pre.source") ?? document.querySelector("article");
     const mark = document.createElement("div");
     mark.className = "markus-line";
     mark.style.top = `${top - (pre.getBoundingClientRect().top + window.scrollY)}px`;
@@ -353,7 +383,7 @@ const markus = (() => {
   // Returns "missing", "stayed" or "moved".
   function scrollToAnchor(anchor) {
     const line = /^L([1-9]\d*)$/.exec(anchor);
-    const box = line && lineBox(Number(line[1]));
+    const box = line && (lineBox(Number(line[1])) ?? blockBox(Number(line[1])));
     if (box) {
       markLine(box);
       return leap(() => window.scrollTo(window.scrollX, Math.max(0, box.top - window.innerHeight / 4))) ? "moved" : "stayed";

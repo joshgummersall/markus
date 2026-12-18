@@ -62,7 +62,10 @@ pre.source { position: relative; isolation: isolate; margin: 0; padding: 0; over
 .markus-copy { position: absolute; top: 8px; right: 8px; padding: 3px 9px; font: 12px system-ui; color: var(--muted); background: var(--bg); border: 1px solid var(--border); border-radius: 6px; opacity: 0; }
 .markus-code:hover .markus-copy { opacity: 1; }
 
-.markus-line { position: absolute; left: -32px; right: -32px; background: rgba(255, 216, 77, 0.35); opacity: 0; transition: opacity 0.3s; pointer-events: none; z-index: -1; }
+.markus-line { position: absolute; background: rgba(255, 216, 77, 0.35); opacity: 0; transition: opacity 0.3s; pointer-events: none; z-index: -1; }
+article:not(:has(> pre.source)) { position: relative; isolation: isolate; }
+article > .markus-line { left: 16px; right: 16px; }
+pre.source > .markus-line { left: -32px; right: -32px; }
 .markus-line.on { opacity: 1; }
 ::highlight(markus-match) { background-color: var(--selection); }
 ::highlight(markus-current) { color: #1f1f1f; background-color: #ffd84d; }

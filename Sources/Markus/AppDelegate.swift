@@ -91,13 +91,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     func open(_ urls: [URL]) {
         for url in urls {
             if url.scheme == "markus" {
-                // `markus file:42` asks for markus://open?path=file&line=42.
+                // `markus file:42` asks for markus://open?path=file&line=42, and `markus file#name` for &anchor=name.
                 let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
                 guard let path = items.first(where: { $0.name == "path" })?.value, path.hasPrefix("/") else { continue }
                 let file = URL(fileURLWithPath: path)
                 guard !file.hasDirectoryPath else { continue }
                 let line = items.first(where: { $0.name == "line" })?.value.flatMap { Int($0) }
-                open(file, anchor: line.map { "L\($0)" })
+                open(file, anchor: line.map { "L\($0)" } ?? items.first(where: { $0.name == "anchor" })?.value)
             } else if url.isFileURL && !url.hasDirectoryPath {
                 open(url)
             }

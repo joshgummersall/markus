@@ -86,7 +86,8 @@ public enum Renderer {
     public static func markdown(_ text: String) -> String {
         _ = registerExtensions
         // Footnotes stay off until swift-cmark fixes a crash in them. See ROADMAP.md.
-        let options = CMARK_OPT_UNSAFE
+        // SOURCEPOS marks each block with its lines, so `file.md:42` can find one.
+        let options = CMARK_OPT_UNSAFE | CMARK_OPT_SOURCEPOS
         guard let parser = cmark_parser_new(options) else { return "" }
         defer { cmark_parser_free(parser) }
         for name in ["table", "strikethrough", "autolink", "tasklist"] {
@@ -94,7 +95,9 @@ public enum Renderer {
                 cmark_parser_attach_syntax_extension(parser, ext)
             }
         }
-        var body = String(withoutFrontMatter(text))
+        // Front matter becomes blank lines, so the lines that cmark counts are the file's lines.
+        let stripped = withoutFrontMatter(text)
+        var body = String(repeating: "\n", count: text[..<stripped.startIndex].filter(\.isNewline).count) + stripped
         body.withUTF8 { bytes in
             bytes.withMemoryRebound(to: CChar.self) { chars in
                 cmark_parser_feed(parser, chars.baseAddress, chars.count)
