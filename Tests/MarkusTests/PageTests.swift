@@ -53,6 +53,11 @@ final class PageHarness: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
             ["html": Renderer.markdown(markdown), "remoteImages": remoteImages, "isNew": isNew]) as? [[String: Any]] ?? []
     }
 
+    /// Ends a glide at once, since the hidden test page draws no frames.
+    func settle() async throws {
+        try await run("markus.finishGlide()")
+    }
+
     @discardableResult
     func content() async throws -> String {
         try await run("return document.querySelector('article').innerHTML") as? String ?? ""
@@ -180,6 +185,7 @@ final class PageHarness: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
         try await page.run("markus.render(html, { base: 'file:///a.swift', remoteImages: true, isNew: true })",
                            ["html": Renderer.code(String(repeating: line, count: 400), language: "plaintext")])
         try await page.run("window.scrollTo(200, 0); markus.scrollToEdge(true)")
+        try await page.settle()
         #expect(try await page.run("return window.scrollX") as? Int == 200)
         #expect(try await page.run("return window.scrollY") as? Int ?? 0 > 1000)
     }
@@ -199,8 +205,10 @@ final class PageHarness: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
         let previous = try await top()
         #expect(here != nil && previous != nil && here! > previous!)
         try await page.run("markus.scrollToEdge(true)")
+        try await page.settle()
         #expect(try await page.run("return Math.abs(scrollY + innerHeight - document.documentElement.scrollHeight) < 2") as? Bool == true)
         #expect(try await page.run("return markus.scrollToEdge(false)") as? Bool == true)
+        try await page.settle()
         #expect(try await page.run("return markus.scrollToEdge(false)") as? Bool == false)
     }
 

@@ -365,18 +365,23 @@ const markus = (() => {
   let heldSince = 0;
 
   function glide(distance) {
+    const now = performance.now();
+    if (goal === null || Math.sign(goal - glideY) !== Math.sign(distance)) heldSince = now;
+    const held = Math.min(1, Math.max(0, (now - heldSince - HOLD_DELAY) / HOLD_RAMP));
+    return glideTo((goal ?? window.scrollY) + distance * (1 + (HOLD_SPEED - 1) * held));
+  }
+
+  // Returns whether the page will move.
+  function glideTo(y) {
     target = null;
     const limit = document.documentElement.scrollHeight - window.innerHeight;
     const isMoving = goal !== null;
-    const now = performance.now();
-    if (!isMoving || Math.sign(goal - glideY) !== Math.sign(distance)) heldSince = now;
     if (!isMoving) {
       glideY = window.scrollY;
       velocity = 0;
     }
-    const held = Math.min(1, Math.max(0, (now - heldSince - HOLD_DELAY) / HOLD_RAMP));
-    distance *= 1 + (HOLD_SPEED - 1) * held;
-    goal = Math.max(0, Math.min(limit, (goal ?? window.scrollY) + distance));
+    goal = Math.max(0, Math.min(limit, y));
+    const moves = isMoving || goal !== window.scrollY;
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
       window.scrollTo(window.scrollX, goal);
       goal = null;
@@ -384,6 +389,7 @@ const markus = (() => {
       lastFrame = performance.now();
       requestAnimationFrame(glideStep);
     }
+    return moves;
   }
 
   function glideStep(now) {
@@ -406,6 +412,12 @@ const markus = (() => {
     requestAnimationFrame(glideStep);
   }
 
+  // Ends a glide at its goal. Tests need it, since a hidden page draws no frames.
+  function finishGlide() {
+    if (goal !== null) window.scrollTo(window.scrollX, goal);
+    goal = null;
+  }
+
   const scrollLines = (count) => glide(count * 60);
   const scrollHalfPages = (count) => glide(count * window.innerHeight / 2);
 
@@ -417,8 +429,7 @@ const markus = (() => {
     return window.scrollY !== start;
   }
 
-  const scrollToEdge = (isBottom) =>
-    leap(() => window.scrollTo(window.scrollX, isBottom ? document.documentElement.scrollHeight : 0));
+  const scrollToEdge = (isBottom) => glideTo(isBottom ? Infinity : 0);
 
   function scrollToHeading(count) {
     const all = [...document.querySelectorAll("[data-anchor]")].filter((h) => h.getClientRects().length);
@@ -645,7 +656,7 @@ const markus = (() => {
   reportBackground();
 
   return {
-    render, scrollToAnchor, scrollTo, scrollLines, scrollHalfPages, scrollToEdge, scrollToHeading,
+    render, scrollToAnchor, scrollTo, scrollLines, scrollHalfPages, scrollToEdge, scrollToHeading, finishGlide,
     showHints, typeHint, hideHints, find, clearFind,
     setTheme,
     painted: () => new Promise((done) => {
