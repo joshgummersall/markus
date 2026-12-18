@@ -56,12 +56,14 @@ pre.plain { padding: 0; white-space: pre-wrap; background: none; }
 /* A whole source file fills the window, and long lines scroll the page itself. */
 html:has(pre.source) { background: var(--code-bg); }
 article:has(> pre.source) { max-width: none; padding: 28px 32px 40vh; }
-pre.source { margin: 0; padding: 0; overflow: visible; border-radius: 0; background: none; }
+pre.source { position: relative; isolation: isolate; margin: 0; padding: 0; overflow: visible; border-radius: 0; background: none; }
 
 .markus-code { position: relative; }
 .markus-copy { position: absolute; top: 8px; right: 8px; padding: 3px 9px; font: 12px system-ui; color: var(--muted); background: var(--bg); border: 1px solid var(--border); border-radius: 6px; opacity: 0; }
 .markus-code:hover .markus-copy { opacity: 1; }
 
+.markus-line { position: absolute; left: -32px; right: -32px; background: rgba(255, 216, 77, 0.35); opacity: 0; transition: opacity 0.3s; pointer-events: none; z-index: -1; }
+.markus-line.on { opacity: 1; }
 ::highlight(markus-match) { background-color: var(--selection); }
 ::highlight(markus-current) { color: #1f1f1f; background-color: #ffd84d; }
 .markus-hint { position: fixed; z-index: 1; padding: 1px 4px; font: 600 11px/1.4 var(--font-mono); text-transform: uppercase; color: var(--bg); background: var(--fg); border-radius: 4px; }

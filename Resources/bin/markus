@@ -4,7 +4,7 @@
 app="$(dirname "$(realpath "$0")")/../../.."
 case "$1" in
   -h|--help)
-    echo "Usage: markus [FILE...]"
+    echo "Usage: markus [FILE[:LINE]...]"
     echo "       markus --make-default   Open Markdown files in Markus by default"
     echo "       markus --version        Show the version"
     exit 0 ;;
@@ -18,8 +18,21 @@ status=0
 found=0
 for file in "$@"; do
   shift
+  line=
+  # A name that is not a file and ends in :NUMBER means that line of the file before it.
+  if [ ! -f "$file" ]; then
+    tail="${file##*:}"
+    case "$tail" in
+      ""|*[!0-9]*) ;;
+      *) if [ "$tail" != "$file" ]; then line="$tail"; file="${file%:*}"; fi ;;
+    esac
+  fi
   if [ -f "$file" ]; then
     case "$file" in /*) ;; *) file="$PWD/$file" ;; esac
+    if [ -n "$line" ]; then
+      # open drops a line from a file URL, so the app gets it in a markus: URL.
+      file="markus://open?line=$line&path=$(printf %s "$file" | sed 's/%/%25/g; s/ /%20/g; s/#/%23/g; s/?/%3F/g; s/&/%26/g; s/+/%2B/g; s/=/%3D/g')"
+    fi
     set -- "$@" "$file"
     found=1
   else

@@ -179,6 +179,28 @@ final class PageHarness: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
         #expect(page.messages.contains { $0["type"] as? String == "anchor" && $0["anchor"] as? String == "far" })
     }
 
+    @Test func scrollsToALineOfASourceFile() async throws {
+        let page = try await PageHarness()
+        let text = (1...500).map { "line \($0)" }.joined(separator: "\n") + "\n"
+        try await page.run("markus.render(html, { base: 'file:///a.txt', remoteImages: true, isNew: true })",
+                           ["html": Renderer.code(text, language: "plaintext")])
+        #expect(try await page.run("return markus.scrollToAnchor('L300')") as? String == "moved")
+        let top = try await page.run("return window.scrollY") as? Double ?? 0
+        #expect(top > 1000)
+        #expect(try await page.run("return markus.scrollToAnchor('L9999')") as? String == "moved")
+        #expect(try await page.run("return window.scrollY") as? Double ?? 0 > top)
+        #expect(try await page.run("return markus.scrollToAnchor('L1')") as? String == "moved")
+        #expect(try await page.run("return window.scrollY") as? Double == 0)
+        // The line asked for is marked, and clearing removes every mark.
+        _ = try await page.run("return markus.scrollToAnchor('L7')")
+        #expect(try await page.run("return document.querySelectorAll('.markus-line').length") as? Int ?? 0 >= 1)
+        _ = try await page.run("markus.clearLine()")
+        for _ in 0..<200 where try await page.run("return document.querySelectorAll('.markus-line').length") as? Int != 0 {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        #expect(try await page.run("return document.querySelectorAll('.markus-line').length") as? Int == 0)
+    }
+
     @Test func movingDownKeepsTheSidewaysPlace() async throws {
         let page = try await PageHarness()
         let line = String(repeating: "x", count: 500) + "\n"

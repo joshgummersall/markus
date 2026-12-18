@@ -147,6 +147,7 @@ final class Page: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         return (result?["number"] ?? 0, result?["total"] ?? 0)
     }
 
+    func clearLine() async { await call("markus.clearLine()") }
     func clearFind() async { await call("markus.clearFind()") }
 
     /// Returns false if no link is visible.

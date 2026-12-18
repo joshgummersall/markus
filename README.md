@@ -28,7 +28,7 @@ brew install --cask font-ia-writer-quattro font-ia-writer-mono
 
 ## Use
 
-Open files from Finder, by dropping them on the window, with ⌘O (recent files) or ⇧⌘O (any file), or with `markus notes.md`.
+Open files from Finder, by dropping them on the window, with ⌘O (recent files) or ⇧⌘O (any file), or with `markus notes.md`. `markus main.swift:42` opens a source file at line 42.
 
 | Action | Keys |
 |---|---|

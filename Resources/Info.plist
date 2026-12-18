@@ -17,6 +17,15 @@
   <!-- Lets documents show images from http: addresses. -->
   <key>NSAppTransportSecurity</key>
   <dict><key>NSAllowsArbitraryLoadsInWebContent</key><true/></dict>
+  <!-- markus://open?path=…&line=… lets the markus command open a file at a line. -->
+  <key>CFBundleURLTypes</key>
+  <array>
+    <dict>
+      <key>CFBundleURLName</key><string>Markus</string>
+      <key>CFBundleURLSchemes</key>
+      <array><string>markus</string></array>
+    </dict>
+  </array>
   <key>CFBundleDocumentTypes</key>
   <array>
     <dict>

@@ -304,8 +304,60 @@ const markus = (() => {
     return headings();
   }
 
+  // The box of line `number` (from 1) in a source file, or null when the page has none.
+  // A line past the end counts as the last line.
+  function lineBox(number) {
+    const code = document.querySelector("pre.source > code");
+    if (!code) return null;
+    const text = code.textContent;
+    let offset = 0;
+    for (let line = 1; line < number; line++) {
+      const next = text.indexOf("\n", offset);
+      if (next < 0 || next + 1 >= text.length) break;
+      offset = next + 1;
+    }
+    // Find the text node that holds the character at this offset.
+    const walker = document.createTreeWalker(code, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (offset < node.length) {
+        const range = document.createRange();
+        range.setStart(node, offset);
+        range.setEnd(node, offset + 1);
+        const rect = range.getClientRects()[0] ?? range.getBoundingClientRect();
+        return { top: rect.top + window.scrollY, height: rect.height };
+      }
+      offset -= node.length;
+    }
+    return null;
+  }
+
+  // A band behind the line that was asked for. It stays until Escape.
+  function markLine({ top, height }) {
+    clearLine();
+    const pre = document.querySelector("pre.source");
+    const mark = document.createElement("div");
+    mark.className = "markus-line";
+    mark.style.top = `${top - (pre.getBoundingClientRect().top + window.scrollY)}px`;
+    mark.style.height = `${height}px`;
+    pre.append(mark);
+    requestAnimationFrame(() => requestAnimationFrame(() => mark.classList.add("on")));
+  }
+
+  function clearLine() {
+    for (const mark of document.querySelectorAll(".markus-line")) {
+      mark.classList.remove("on");
+      setTimeout(() => mark.remove(), 400);
+    }
+  }
+
   // Returns "missing", "stayed" or "moved".
   function scrollToAnchor(anchor) {
+    const line = /^L([1-9]\d*)$/.exec(anchor);
+    const box = line && lineBox(Number(line[1]));
+    if (box) {
+      markLine(box);
+      return leap(() => window.scrollTo(window.scrollX, Math.max(0, box.top - window.innerHeight / 4))) ? "moved" : "stayed";
+    }
     const element = anchor === "" || anchor === "top" ? document.body : findAnchor(anchor);
     if (!element) return "missing";
     for (let parent = element.parentElement; parent; parent = parent.parentElement) {
@@ -659,7 +711,7 @@ const markus = (() => {
   return {
     render, scrollToAnchor, scrollTo, scrollLines, scrollHalfPages, scrollToEdge, scrollToHeading, finishGlide,
     setSmooth: (value) => { smooth = value; },
-    showHints, typeHint, hideHints, find, clearFind,
+    showHints, typeHint, hideHints, find, clearFind, clearLine,
     setTheme,
     painted: () => new Promise((done) => {
       requestAnimationFrame(() => requestAnimationFrame(done));

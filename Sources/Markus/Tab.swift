@@ -49,6 +49,7 @@ final class Tab: NSObject, NSWindowDelegate {
     private var keys = KeyReader()
     private var showsHints = false
     private var showsMatches = false
+    private var showsLine = false
 
     /// Called after a render reaches the screen. Used only by the benchmark.
     var onPaint: (() -> Void)?
@@ -412,6 +413,7 @@ final class Tab: NSObject, NSWindowDelegate {
     @discardableResult
     private func scroll(toAnchor anchor: String) async -> Page.AnchorResult {
         let result = await page?.scroll(toAnchor: anchor) ?? .missing
+        showsLine = result != .missing && anchor.wholeMatch(of: /L[1-9]\d*/) != nil
         if result == .missing { toast.show("No heading named “\(anchor)”") }
         return result
     }
@@ -507,6 +509,9 @@ final class Tab: NSObject, NSWindowDelegate {
                 findBar.close()
             } else if showsMatches {
                 clearFind()
+            } else if showsLine {
+                showsLine = false
+                Task { await page?.clearLine() }
             } else {
                 return false
             }
@@ -594,6 +599,7 @@ final class Tab: NSObject, NSWindowDelegate {
         isBlocked = false
         showsHints = false
         showsMatches = false
+        showsLine = false
         keys.reset()
         destination.isHidden = true
         showTitle()
