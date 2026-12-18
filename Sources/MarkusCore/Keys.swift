@@ -37,10 +37,11 @@ public struct KeyReader {
         ("f  F", "Follow a link, in a background tab (or f, then shift)"),
         ("/  n  N", "Find, next match, previous match"),
         ("esc", "Clear the search highlight"),
-        ("tab  shift+tab", "Next, previous tab (or gt, gT)"),
+        ("gt  gT", "Next, previous tab"),
+        ("j  k  tab  return", "On a new tab: choose a recent file (tab wraps, j and k stop), open it (shift for a new tab)"),
         ("3gt", "Go to tab 3"),
         ("x  X", "Close tab, reopen closed tab"),
-        ("o", "Show or hide the outline"),
+        ("gO", "Show or hide the outline"),
         ("yy", "Copy the file’s path"),
         ("?", "Show this list"),
     ]
@@ -51,14 +52,15 @@ public struct KeyReader {
         ("⌘P", "Find an open file"),
         ("⌘E", "Open in your editor"),
         ("⌘W  ⇧⌘T", "Close tab, reopen closed tab"),
-        ("⌘N", "New window"),
+        ("⌘T  ⌘N", "New tab, new window"),
+        ("⇧⌘[  ⇧⌘]", "Previous tab, next tab"),
         ("⌘1 … ⌘8  ⌘9", "Go to a tab, the last tab"),
         ("⌘[  ⌘]", "Back, forward"),
         ("⌘-click", "Open a link in a background tab"),
         ("⌘F  ⌘G  ⇧⌘G", "Find, next match, previous match"),
         ("⌘B", "Show or hide the outline"),
         ("⌘+  ⌘-  ⌘0", "Zoom in, zoom out, actual size"),
-        ("⌘T  ⇧⌘A", "Choose a theme, change the appearance"),
+        ("⇧⌘C  ⇧⌘A", "Choose a theme, change the appearance"),
         ("⌃⌘F", "Full screen"),
         ("⌘,", "Settings"),
     ]
@@ -104,8 +106,7 @@ public struct KeyReader {
         case "H": .history(-times)
         case "L": .history(times)
         case "gt": count.map(KeyCommand.goToTab) ?? .switchTab(1)
-        case "gT", "shift+tab": .switchTab(-times)
-        case "tab": .switchTab(times)
+        case "gT": .switchTab(-times)
         case "x": .closeTab
         case "X": .reopenTab
         case "/": .find
@@ -113,7 +114,7 @@ public struct KeyReader {
         case "N": .findNext(-times)
         case "f": .hints(background: false)
         case "F": .hints(background: true)
-        case "o": .outline
+        case "gO": .outline
         case "yy": .copyPath
         case "?": .help
         default: nil

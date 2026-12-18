@@ -106,6 +106,39 @@ public enum Theme {
         name.split(separator: "-").map { $0.prefix(1).uppercased() + $0.dropFirst() }.joined(separator: " ")
     }
 
+    /// The `--name: value` settings of a theme. With `dark`, the dark block overrides the light settings.
+    public static func variables(in css: String, dark: Bool) -> [String: String] {
+        let css = css.replacing(/\/\*[\s\S]*?\*\//, with: "")
+        var darkRange: Range<String.Index>?
+        if let start = css.range(of: "@media (prefers-color-scheme: dark)"), let open = css[start.upperBound...].firstIndex(of: "{") {
+            var depth = 0
+            for index in css[open...].indices {
+                if css[index] == "{" { depth += 1 }
+                if css[index] == "}" { depth -= 1 }
+                if depth == 0 { darkRange = start.lowerBound..<css.index(after: index); break }
+            }
+        }
+        func settings(_ text: Substring) -> [String: String] {
+            var result: [String: String] = [:]
+            for match in text.matches(of: /(--[\w-]+)\s*:\s*([^;}]+)/) {
+                result[String(match.1)] = match.2.trimmingCharacters(in: .whitespaces)
+            }
+            return result
+        }
+        guard let darkRange else { return settings(css[...]) }
+        let light = settings(css[..<darkRange.lowerBound] + css[darkRange.upperBound...])
+        return dark ? light.merging(settings(css[darkRange]), uniquingKeysWith: { $1 }) : light
+    }
+
+    /// The red, green and blue of "#rgb" or "#rrggbb", from 0 to 1. Other values give nil.
+    public static func rgb(hex: String) -> (red: Double, green: Double, blue: Double)? {
+        guard hex.hasPrefix("#") else { return nil }
+        var digits = Array(hex.dropFirst())
+        if digits.count == 3 { digits = digits.flatMap { [$0, $0] } }
+        guard digits.count == 6, let value = Int(String(digits), radix: 16) else { return nil }
+        return (Double(value >> 16 & 255) / 255, Double(value >> 8 & 255) / 255, Double(value & 255) / 255)
+    }
+
     /// Whether a theme refers to anything outside its own file. Such a theme could report what is
     /// in a document, for example by loading a different address for each link.
     public static func loadsResources(_ css: String) -> Bool {

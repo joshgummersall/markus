@@ -129,6 +129,12 @@ final class TemporaryFolder {
     }
 
     @Test func showsThemeNamesAsTitles() {
+        let css = ":root { --bg: #fff; /* --bg: #000; */ --fg: #111; }\n@media (prefers-color-scheme: dark) {\n :root { --bg: #101010; }\n}\n"
+        #expect(Theme.variables(in: css, dark: false) == ["--bg": "#fff", "--fg": "#111"])
+        #expect(Theme.variables(in: css, dark: true) == ["--bg": "#101010", "--fg": "#111"])
+        #expect(Theme.rgb(hex: "#ff8000")?.green == 128.0 / 255)
+        #expect(Theme.rgb(hex: "#f00")?.red == 1)
+        #expect(Theme.rgb(hex: "red") == nil)
         #expect(Theme.title("writer") == "Writer")
         #expect(Theme.title("solarized-dark") == "Solarized Dark")
     }
@@ -294,8 +300,15 @@ final class TemporaryFolder {
         #expect(type("H", "2", "L") == [.history(-1), .history(2)])
     }
 
-    @Test func tabSwitchesTabs() {
-        #expect(type("tab", "shift+tab", "2", "tab") == [.switchTab(1), .switchTab(-1), .switchTab(2)])
+    @Test func tabKeysAreLeftToTheWindow() {
+        var keys = KeyReader()
+        #expect(keys.press("tab") == .unused)
+        #expect(keys.press("shift+tab") == .unused)
+    }
+
+    @Test func gCapitalOShowsTheOutline() {
+        #expect(type("g", "O") == [.outline])
+        #expect(type("o") == [])
     }
 
     @Test func aWrongKeyCancelsTheSequence() {
@@ -314,6 +327,12 @@ final class TemporaryFolder {
 }
 
 @Suite struct FinderTests {
+    @Test func topSkipsMissingFilesAndStopsAtLimit() {
+        let files = ["/a", "/gone", "/b", "/c"].map { URL(filePath: $0) }
+        let top = Finder.top(files, limit: 2) { $0.path != "/gone" }
+        #expect(top.map(\.path) == ["/a", "/b"])
+    }
+
     private let files = ["/work/api/README.md", "/work/notes/plan.md", "/work/web/README.md", "/work/plan/ideas.md"]
         .map { Finder.Choice(file: URL(filePath: $0)) }
 

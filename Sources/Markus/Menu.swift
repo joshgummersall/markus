@@ -25,6 +25,7 @@ extension AppDelegate: NSMenuDelegate {
             item("Quit Markus", #selector(NSApplication.terminate), "q"),
         ])
         add("File", [
+            item("New Tab", #selector(newTab), "t"),
             item("New Window", #selector(newWindow), "n"),
             item("Open…", #selector(showRecentFiles), "o"),
             item("Browse…", #selector(openDocument), "o", [.command, .shift]), submenu(Self.recentMenu), .separator(),
@@ -48,7 +49,8 @@ extension AppDelegate: NSMenuDelegate {
         }
         add("View", [
             submenu(Self.themeMenu), appearance,
-            shortcut(#selector(showThemes), "t"), shortcut(#selector(nextAppearance), "a", [.command, .shift]), .separator(),
+            item("Choose Theme…", #selector(showThemes), "c", [.command, .shift]),
+            shortcut(#selector(nextAppearance), "a", [.command, .shift]), .separator(),
             item("Zoom In", #selector(zoomIn), "+"),
             item("Zoom Out", #selector(zoomOut), "-"),
             item("Actual Size", #selector(zoomReset), "0"), .separator(),
@@ -67,6 +69,8 @@ extension AppDelegate: NSMenuDelegate {
         add("Window", [
             item("Minimize", #selector(NSWindow.performMiniaturize), "m"),
             item("Zoom", #selector(NSWindow.performZoom)), .separator(),
+            item("Show Previous Tab", #selector(showPreviousTab), "{", [.command, .shift]),
+            item("Show Next Tab", #selector(showNextTab), "}", [.command, .shift]),
             item("Go to Open File…", #selector(showOpenFiles), "p"), .separator(),
         ] + tabs + [zoomInUnshifted])
         add("Help", [item("Keyboard Shortcuts", #selector(showKeys), "?", [.command, .shift])])

@@ -94,7 +94,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     @discardableResult
     func open(
-        _ url: URL, anchor: String? = nil, scroll: Double = 0, background: Bool = false, from source: Tab? = nil
+        _ url: URL, anchor: String? = nil, scroll: Double = 0, background: Bool = false, from source: Tab? = nil,
+        inNewTab: Bool = false
     ) -> Tab {
         let target = url.resolvingSymlinksInPath()
         if let tab = tabs.first(where: { $0.place?.url.resolvingSymlinksInPath() == target }) {
@@ -105,7 +106,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         let place = Place(url: url.standardizedFileURL, scroll: scroll)
         let neighbor = source ?? currentTab
         NSDocumentController.shared.noteNewRecentDocumentURL(url)
-        if let neighbor, neighbor.place == nil {
+        if let neighbor, neighbor.place == nil, !inNewTab {
             neighbor.fill(with: place, anchor: anchor)
             select(neighbor)
             return neighbor
@@ -145,6 +146,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         tab.window.tabGroup?.selectedWindow = tab.window
         tab.window.makeKeyAndOrderFront(nil)
         saveSessionSoon()
+    }
+
+    /// Closing the last file shows the home page in the same window, because a new window would flash.
+    /// Closing the home page itself closes the window.
+    func keepsWindow(for tab: Tab) -> Bool {
+        guard !isQuitting, tabs.count == 1, let place = tab.place else { return false }
+        closedTabs.append(Session.Tab(path: place.url.path, scroll: place.scroll))
+        tab.showHome()
+        saveSessionSoon()
+        return true
     }
 
     func closed(_ tab: Tab) {
@@ -237,6 +248,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         if panel.runModal() == .OK { open(panel.urls) }
     }
 
+    @objc func newTab(_ sender: Any?) { show(Tab(app: self, place: nil), beside: currentTab) }
+
     @objc func newWindow(_ sender: Any?) { show(Tab(app: self, place: nil)) }
 
     @objc func openRecent(_ sender: NSMenuItem) {
@@ -263,7 +276,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         }
     }
 
-    private func edit(_ url: URL) {
+    func edit(_ url: URL) {
         guard let editor = editorURL() else {
             let alert = NSAlert()
             alert.messageText = "Markus can’t find the editor “\(settings.config.editor)”."
@@ -320,6 +333,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             else { return event }
             if event.modifierFlags.contains(.control) { key = "ctrl+" + key.lowercased() }
             if event.keyCode == 53 { key = "escape" }
+            if event.keyCode == 125 { key = "down" }
+            if event.keyCode == 126 { key = "up" }
+            if event.keyCode == 36 || event.keyCode == 76 { key = event.modifierFlags.contains(.shift) ? "shift+return" : "return" }
             // Control-Tab is already a macOS shortcut for the same thing.
             if event.keyCode == 48, !event.modifierFlags.contains(.control) {
                 key = event.modifierFlags.contains(.shift) ? "shift+tab" : "tab"
@@ -409,6 +425,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         guard let windows = currentTab?.window.tabbedWindows, windows.indices.contains(number - 1) else { return }
         windows[number - 1].makeKeyAndOrderFront(nil)
     }
+
+    @objc func showPreviousTab(_ sender: Any?) { switchTab(by: -1) }
+    @objc func showNextTab(_ sender: Any?) { switchTab(by: 1) }
 
     /// Moves right, or left if negative, and wraps around.
     func switchTab(by count: Int) {

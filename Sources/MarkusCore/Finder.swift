@@ -19,6 +19,11 @@ public enum Finder {
         }
     }
 
+    /// The first `limit` files that still exist, in order.
+    public static func top(_ files: [URL], limit: Int, exists: (URL) -> Bool = { FileManager.default.fileExists(atPath: $0.path) }) -> [URL] {
+        Array(files.lazy.filter(exists).prefix(limit))
+    }
+
     /// Returns the indices of the choices that match, best first. Equal matches keep their order.
     ///
     /// Each word of the query must match the name or the detail. Case does not matter.

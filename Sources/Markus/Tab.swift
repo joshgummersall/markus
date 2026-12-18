@@ -30,6 +30,9 @@ final class Tab: NSObject, NSWindowDelegate {
     private let content = DropView()
 
     private weak var welcomeView: NSView?
+    private weak var recentList: RecentList?
+    private weak var welcomeLabel: NSTextField?
+    private var appearanceObservation: NSKeyValueObservation?
     private var headings: [Heading] = [] {
         didSet { outline?.headings = headings }
     }
@@ -106,6 +109,9 @@ final class Tab: NSObject, NSWindowDelegate {
         window.contentMinSize = NSSize(width: 360, height: 240)
         window.setContentSize(NSSize(width: 960, height: 1000))
 
+        appearanceObservation = window.observe(\.effectiveAppearance) { [weak self] _, _ in
+            MainActor.assumeIsolated { self?.restyleWelcome() }
+        }
         if place == nil {
             let view = welcome()
             welcomeView = view
@@ -143,16 +149,35 @@ final class Tab: NSObject, NSWindowDelegate {
         window.tab.toolTip = place?.url.path
     }
 
+    private func themeColors() -> ThemeColors {
+        let isDark = window.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        return ThemeColors(css: app.settings.themeCSS, dark: isDark)
+    }
+
     private func welcome() -> NSView {
+        let colors = themeColors()
         let label = NSTextField(labelWithString: "Drop a Markdown or source file here, or press ⌘O")
-        label.textColor = .secondaryLabelColor
+        label.textColor = colors.muted
         label.font = .systemFont(ofSize: 15)
+        welcomeLabel = label
+        content.background = colors.background
+        let list = RecentList(
+            files: Finder.top(NSDocumentController.shared.recentDocumentURLs, limit: 8), colors: colors)
+        list.onOpen = { [weak self] url, inNewTab in
+            guard let self else { return }
+            app.open(url, from: self, inNewTab: inNewTab)
+        }
+        recentList = list
+        let column = NSStackView(views: list.isEmpty ? [label] : [label, list])
+        column.orientation = .vertical
+        column.spacing = 16
+        column.translatesAutoresizingMaskIntoConstraints = false
         let box = NSView()
-        label.translatesAutoresizingMaskIntoConstraints = false
-        box.addSubview(label)
+        box.addSubview(column)
         NSLayoutConstraint.activate([
-            label.centerXAnchor.constraint(equalTo: box.centerXAnchor),
-            label.centerYAnchor.constraint(equalTo: box.centerYAnchor),
+            column.centerXAnchor.constraint(equalTo: box.centerXAnchor),
+            column.centerYAnchor.constraint(equalTo: box.centerYAnchor),
+            column.widthAnchor.constraint(lessThanOrEqualTo: box.widthAnchor, constant: -40),
         ])
         return box
     }
@@ -208,6 +233,10 @@ final class Tab: NSObject, NSWindowDelegate {
                     Notice(
                         text: "macOS blocked access to \(url.lastPathComponent). Allow Markus in Files & Folders.",
                         button: ("Open Settings", FolderAccess.openSettings))
+                } else if error is Renderer.TooLarge {
+                    Notice(
+                        text: error.localizedDescription,
+                        button: ("Open in Editor", { [app] in app.edit(url) }))
                 } else {
                     Notice(text: isMissing ? "File missing: \(url.path)" : error.localizedDescription)
                 }
@@ -251,7 +280,17 @@ final class Tab: NSObject, NSWindowDelegate {
         }
     }
 
+    /// Colors the empty tab again, after a new theme or appearance.
+    func restyleWelcome() {
+        guard place == nil, let recentList else { return }
+        let colors = themeColors()
+        recentList.colors = colors
+        welcomeLabel?.textColor = colors.muted
+        content.background = colors.background
+    }
+
     func settingsChanged() {
+        restyleWelcome()
         refreshBanner()
         let config = app.settings.config
         setOutline(visible: config.outline)
@@ -466,6 +505,7 @@ final class Tab: NSObject, NSWindowDelegate {
             }
             return true
         }
+        if place == nil, let list = recentList, !list.isEmpty, list.press(key) { return true }
         switch keys.press(key) {
         case .unused: return false
         case .waiting: return true
@@ -528,6 +568,33 @@ final class Tab: NSObject, NSWindowDelegate {
     }
 
     // MARK: Window
+
+    func windowShouldClose(_ sender: NSWindow) -> Bool { !app.keepsWindow(for: self) }
+
+    /// Empties the tab and shows the home page.
+    func showHome() {
+        loading?.cancel()
+        watcher = nil
+        shownData = nil
+        page?.webView.removeFromSuperview()
+        page = nil
+        backward = []
+        forward = []
+        place = nil
+        anchor = nil
+        headings = []
+        fileProblem = nil
+        isBlocked = false
+        showsHints = false
+        showsMatches = false
+        keys.reset()
+        destination.isHidden = true
+        showTitle()
+        refreshBanner()
+        let view = welcome()
+        welcomeView = view
+        showInStack(view)
+    }
 
     func windowDidBecomeKey(_ notification: Notification) {
         lastUsed = .now
