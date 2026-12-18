@@ -66,6 +66,15 @@ Scripts in documents never run. Footnotes show as plain text [for now](https://g
 
 The first time you open each new version, macOS asks again whether Markus may read folders such as Documents.
 
+## With coding agents
+
+To let an agent show you a file, add this to your `CLAUDE.md` or `AGENTS.md`:
+
+```md
+To show the user a Markdown file or a code location, run `markus <path>[:line|#heading]`.
+Run `markus --help` for the forms.
+```
+
 ## Settings
 
 ⌘, opens `~/.config/markus/config.toml` in your editor, and creates it the first time. Saved changes apply immediately.
