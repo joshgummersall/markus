@@ -174,6 +174,16 @@ final class PageHarness: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
         #expect(page.messages.contains { $0["type"] as? String == "anchor" && $0["anchor"] as? String == "far" })
     }
 
+    @Test func movingDownKeepsTheSidewaysPlace() async throws {
+        let page = try await PageHarness()
+        let line = String(repeating: "x", count: 500) + "\n"
+        try await page.run("markus.render(html, { base: 'file:///a.swift', remoteImages: true, isNew: true })",
+                           ["html": Renderer.code(String(repeating: line, count: 400), language: "plaintext")])
+        try await page.run("window.scrollTo(200, 0); markus.scrollToEdge(true)")
+        #expect(try await page.run("return window.scrollX") as? Int == 200)
+        #expect(try await page.run("return window.scrollY") as? Int ?? 0 > 1000)
+    }
+
     @Test func movesByHeadingAndEdge() async throws {
         let page = try await PageHarness()
         let filler = String(repeating: "x\n\n", count: 60)
@@ -238,6 +248,11 @@ final class PageHarness: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
         #expect(try await page.run("return scrollY") as? Double ?? 0 > 500)
         #expect(try await find("two", 1) == ["number": 1, "total": 4])
         #expect(try await page.run("return CSS.highlights.get('markus-match').size") as? Int == 4)
+
+        // A capital letter makes the search match case.
+        #expect(try await find("TWO", 0)?["total"] == 1)
+        #expect(try await find("Two", 0)?["total"] == 0)
+        _ = try await find("two", 0)
 
         // An edit keeps the search and updates the matches.
         try await page.render("two two")

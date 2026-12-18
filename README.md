@@ -54,7 +54,7 @@ Vim-style keys also work. Press `?`, or choose Help > Keyboard Shortcuts, to see
 | `gg` `G`, `]]` `[[` | Top and bottom, next and previous heading |
 | `H` `L` | Back, forward |
 | `f` `F` | Follow a link by typing its label, in a background tab. After `f`, Shift with the label also opens a background tab |
-| `/` `n` `N`, `esc` | Find, next, previous, clear the highlight |
+| `/` `n` `N`, `esc` | Find (smart case), next, previous, clear the highlight |
 | `tab` `shift+tab`, or `gt` `gT`, and `3gt` | Next and previous tab, go to tab 3 |
 | `x` `X` | Close the tab, reopen a closed tab |
 | `o`, `yy` | Show the outline, copy the file's path |

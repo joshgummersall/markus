@@ -297,8 +297,9 @@ const markus = (() => {
       .map(({ node }) => ({ node, top: node.getBoundingClientRect().top }));
     update(next);
     refreshFind();
+    if (options.isNew) reportBackground(); // A source file has the code color.
     const anchor = y > 0 && visible.find(({ node }) => node.isConnected);
-    window.scrollTo(0, anchor ? window.scrollY + anchor.node.getBoundingClientRect().top - anchor.top : y);
+    window.scrollTo(window.scrollX, anchor ? window.scrollY + anchor.node.getBoundingClientRect().top - anchor.top : y);
     noteTopBlock();
     return headings();
   }
@@ -316,7 +317,7 @@ const markus = (() => {
   function scrollTo(y) {
     goal = null;
     target = y;
-    window.scrollTo(0, y);
+    window.scrollTo(window.scrollX, y);
   }
 
   // ---- Width changes ----
@@ -350,31 +351,58 @@ const markus = (() => {
 
   // ---- Keyboard movement ----
 
-  let goal = null; // Where a glide is heading. Repeated keys move the goal, so holding one is smooth.
+  // Keys move the page along a critically damped spring: it speeds up from rest, slows into place
+  // without overshooting, and a repeated key moves the goal without losing speed.
+  const SPRING = 24; // Per second. A move takes about 7 / SPRING seconds.
+  let goal = null; // Where a glide is heading.
+  let glideY = 0; // The exact position. WebKit rounds the real one.
+  let velocity = 0; // Pixels per second
+  let lastFrame = 0;
+  // A key held in one direction goes faster after a second, up to this many times as far a step.
+  const HOLD_DELAY = 1_000; // Milliseconds
+  const HOLD_RAMP = 1_000; // Milliseconds to reach full speed
+  const HOLD_SPEED = 2.5;
+  let heldSince = 0;
 
   function glide(distance) {
     target = null;
     const limit = document.documentElement.scrollHeight - window.innerHeight;
     const isMoving = goal !== null;
+    const now = performance.now();
+    if (!isMoving || Math.sign(goal - glideY) !== Math.sign(distance)) heldSince = now;
+    if (!isMoving) {
+      glideY = window.scrollY;
+      velocity = 0;
+    }
+    const held = Math.min(1, Math.max(0, (now - heldSince - HOLD_DELAY) / HOLD_RAMP));
+    distance *= 1 + (HOLD_SPEED - 1) * held;
     goal = Math.max(0, Math.min(limit, (goal ?? window.scrollY) + distance));
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      window.scrollTo(0, goal);
+      window.scrollTo(window.scrollX, goal);
       goal = null;
     } else if (!isMoving) {
+      lastFrame = performance.now();
       requestAnimationFrame(glideStep);
     }
   }
 
-  function glideStep() {
+  function glideStep(now) {
     if (goal === null) return;
-    const rest = goal - window.scrollY;
-    if (Math.abs(rest) <= 2) {
-      window.scrollTo(0, goal);
+    let time = Math.max(0, Math.min(now - lastFrame, 100)) / 1000;
+    lastFrame = now;
+    // Small steps keep the spring steady when a frame comes late.
+    while (time > 0) {
+      const step = Math.min(time, 0.004);
+      velocity += (SPRING * SPRING * (goal - glideY) - 2 * SPRING * velocity) * step;
+      glideY += velocity * step;
+      time -= step;
+    }
+    if (Math.abs(goal - glideY) < 0.5 && Math.abs(velocity) < 20) {
+      window.scrollTo(window.scrollX, goal);
       goal = null;
       return;
     }
-    // WebKit rounds positions, so a smaller step might not move the page at all.
-    window.scrollBy(0, Math.sign(rest) * Math.max(1, Math.abs(rest) * 0.35));
+    window.scrollTo(window.scrollX, glideY);
     requestAnimationFrame(glideStep);
   }
 
@@ -390,7 +418,7 @@ const markus = (() => {
   }
 
   const scrollToEdge = (isBottom) =>
-    leap(() => window.scrollTo(0, isBottom ? document.documentElement.scrollHeight : 0));
+    leap(() => window.scrollTo(window.scrollX, isBottom ? document.documentElement.scrollHeight : 0));
 
   function scrollToHeading(count) {
     const all = [...document.querySelectorAll("[data-anchor]")].filter((h) => h.getClientRects().length);
@@ -407,7 +435,9 @@ const markus = (() => {
   const BLOCKS = "p, li, h1, h2, h3, h4, h5, h6, pre, td, th, dt, dd, summary, blockquote, div, article";
   let search = null; // { text, ranges, index }
 
+  // Smart case, as in Vim: a capital letter in the search makes it match case.
   function findRanges(text) {
+    const matchesCase = text !== text.toLowerCase();
     const walker = document.createTreeWalker(document.querySelector("article"), NodeFilter.SHOW_TEXT,
       (node) => node.parentElement.closest(".markus-copy") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT);
     const pieces = []; // Text nodes, and where each starts in `all`.
@@ -418,21 +448,20 @@ const markus = (() => {
       if (nextBlock !== block) all += "\n"; // Keeps a match from running from one block into the next.
       block = nextBlock;
       pieces.push({ node, start: all.length });
-      const lower = node.data.toLowerCase();
+      const folded = matchesCase ? node.data : node.data.toLowerCase();
       // A few letters change length in lower case, which would shift every later match.
-      all += lower.length === node.length ? lower : node.data;
+      all += folded.length === node.length ? folded : node.data;
     }
     const ranges = [];
-    const wanted = text.toLowerCase();
     let piece = 0;
     const locate = (offset) => {
       while (piece + 1 < pieces.length && pieces[piece + 1].start <= offset) piece++;
       return [pieces[piece].node, offset - pieces[piece].start];
     };
-    for (let at = all.indexOf(wanted); at >= 0; at = all.indexOf(wanted, at + wanted.length)) {
+    for (let at = all.indexOf(text); at >= 0; at = all.indexOf(text, at + text.length)) {
       const range = document.createRange();
       range.setStart(...locate(at));
-      const [node, offset] = locate(at + wanted.length - 1);
+      const [node, offset] = locate(at + text.length - 1);
       range.setEnd(node, offset + 1);
       ranges.push(range);
     }
@@ -477,10 +506,12 @@ const markus = (() => {
     for (let parent = range.startContainer.parentElement; parent; parent = parent.parentElement) {
       if (parent.localName === "details") parent.open = true;
     }
-    const { top, bottom } = range.getBoundingClientRect();
-    if (top >= 40 && bottom <= window.innerHeight - 40) return;
+    const { top, bottom, left, right } = range.getBoundingClientRect();
+    // Long lines in a source file can put a match past the side of the window.
+    const x = left < 0 || right > window.innerWidth ? left - window.innerWidth / 3 : 0;
+    if (top >= 40 && bottom <= window.innerHeight - 40 && !x) return;
     goal = target = null;
-    window.scrollBy(0, top - window.innerHeight / 3);
+    window.scrollBy(x, top >= 40 && bottom <= window.innerHeight - 40 ? 0 : top - window.innerHeight / 3);
   }
 
   // Call after the page's text nodes change.
@@ -604,7 +635,7 @@ const markus = (() => {
     }, 200);
   }, { passive: true });
 
-  document.addEventListener("load", () => { if (target !== null) window.scrollTo(0, target); }, true);
+  document.addEventListener("load", () => { if (target !== null) window.scrollTo(window.scrollX, target); }, true);
   for (const type of ["wheel", "keydown", "mousedown"]) {
     document.addEventListener(type, () => { target = goal = null; }, { passive: true });
   }

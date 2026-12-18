@@ -53,9 +53,10 @@ kbd { padding: .15em .4em; border: 1px solid var(--border); border-bottom-width:
 pre { margin: 0 0 1em; padding: 18px 22px; overflow-x: auto; line-height: 1.5; border-radius: 4px; background: var(--code-bg); }
 pre code { padding: 0; font-size: 1em; background: none; }
 pre.plain { padding: 0; white-space: pre-wrap; background: none; }
-pre.source { padding: 28px 32px; }
-/* Code lines run longer than prose. */
-article:has(> pre.source) { max-width: calc(110ch + 128px); }
+/* A whole source file fills the window, and long lines scroll the page itself. */
+html:has(pre.source) { background: var(--code-bg); }
+article:has(> pre.source) { max-width: none; padding: 28px 32px 40vh; }
+pre.source { margin: 0; padding: 0; overflow: visible; border-radius: 0; background: none; }
 
 .markus-code { position: relative; }
 .markus-copy { position: absolute; top: 8px; right: 8px; padding: 3px 9px; font: 12px system-ui; color: var(--muted); background: var(--bg); border: 1px solid var(--border); border-radius: 6px; opacity: 0; }
