@@ -14,7 +14,7 @@ returns at once, so do not wait on it or read its output.
 
   markus plan.md                Open a file. Relative paths work.
   markus plan.md:42             Open at line 42. In Markdown, at the block that holds it.
-  markus plan.md#install        Open at the heading "Install". Case does not matter.
+  markus plan.md#install        Open a Markdown file at the heading "Install". Case does not matter.
   markus main.swift#L42         Open a source file at line 42.
   markus a.md b.md              Open each file in its own tab.
 

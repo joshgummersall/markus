@@ -71,8 +71,8 @@ The first time you open each new version, macOS asks again whether Markus may re
 To let an agent show you a file, add this to your `CLAUDE.md` or `AGENTS.md`:
 
 ```md
-To show the user a Markdown file or a code location, run `markus <path>[:line|#heading]`.
-Run `markus --help` for the forms.
+To show the user a file or a code location, run `markus <path>[:line]`.
+For Markdown, `markus <path>#heading` opens at a heading. Run `markus --help` for the forms.
 ```
 
 ## Settings
