@@ -133,7 +133,7 @@ const markus = (() => {
 
   // highlight.js runs in a worker, so a slow block cannot freeze the page. Some crafted blocks take
   // it a time that grows with the square of their length, so a block that takes longer than this
-  // stays plain, and a new worker takes the rest. A source file of 1 MB takes about 2 seconds.
+  // stays plain, and a new worker takes the rest.
   const HIGHLIGHT_TIME = 3_000; // Milliseconds
   const workerURL = URL.createObjectURL(new Blob([HIGHLIGHT_WORKER], { type: "text/javascript" }));
   let worker = null;
@@ -203,8 +203,6 @@ const markus = (() => {
         code.textContent = code.textContent;
       }
       highlighter.observe(code);
-      // A whole source file needs no Copy button: Select All and Copy work.
-      if (pre.classList.contains("source")) continue;
       const frame = document.createElement("div");
       frame.className = "markus-code";
       const button = document.createElement("button");
@@ -313,38 +311,12 @@ const markus = (() => {
       .map(({ node }) => ({ node, top: node.getBoundingClientRect().top }));
     update(next);
     refreshFind();
-    if (options.isNew) reportBackground(); // A source file has the code color.
     const anchor = y > 0 && visible.find(({ node }) => node.isConnected);
     window.scrollTo(window.scrollX, anchor ? window.scrollY + anchor.node.getBoundingClientRect().top - anchor.top : y);
     noteTopBlock();
+    reportedSection = undefined;
+    watchSection();
     return headings();
-  }
-
-  // The box of line `number` (from 1) in a source file, or null when the page has none.
-  // A line past the end counts as the last line.
-  function lineBox(number) {
-    const code = document.querySelector("pre.source > code");
-    if (!code) return null;
-    const text = code.textContent;
-    let offset = 0;
-    for (let line = 1; line < number; line++) {
-      const next = text.indexOf("\n", offset);
-      if (next < 0 || next + 1 >= text.length) break;
-      offset = next + 1;
-    }
-    // Find the text node that holds the character at this offset.
-    const walker = document.createTreeWalker(code, NodeFilter.SHOW_TEXT);
-    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      if (offset < node.length) {
-        const range = document.createRange();
-        range.setStart(node, offset);
-        range.setEnd(node, offset + 1);
-        const rect = range.getClientRects()[0] ?? range.getBoundingClientRect();
-        return { top: rect.top + window.scrollY, height: rect.height };
-      }
-      offset -= node.length;
-    }
-    return null;
   }
 
   // The box of the block that holds line `number` of a Markdown file: the last block that starts on
@@ -364,7 +336,7 @@ const markus = (() => {
   // A band behind the line that was asked for. It stays until Escape.
   function markLine({ top, height }) {
     clearLine();
-    const pre = document.querySelector("pre.source") ?? document.querySelector("article");
+    const pre = document.querySelector("article");
     const mark = document.createElement("div");
     mark.className = "markus-line";
     mark.style.top = `${top - (pre.getBoundingClientRect().top + window.scrollY)}px`;
@@ -383,7 +355,7 @@ const markus = (() => {
   // Returns "missing", "stayed" or "moved".
   function scrollToAnchor(anchor) {
     const line = /^L([1-9]\d*)$/.exec(anchor);
-    const box = line && (lineBox(Number(line[1])) ?? blockBox(Number(line[1])));
+    const box = line && blockBox(Number(line[1]));
     if (box) {
       markLine(box);
       return leap(() => window.scrollTo(window.scrollX, Math.max(0, box.top - window.innerHeight / 4))) ? "moved" : "stayed";
@@ -543,6 +515,35 @@ const markus = (() => {
     return heading !== undefined && leap(() => heading.scrollIntoView());
   }
 
+  // ---- Current section ----
+
+  // The last heading in the top third of the window or above it, whatever its level, or the last one at the bottom of the page.
+  // So a section counts once about two thirds of the window shows it, not only when its heading reaches the top.
+  function currentHeading() {
+    const atBottom = maxScroll() > 0 && window.scrollY >= maxScroll() - 4; // Zoom and fractions can leave it a pixel short.
+    let found = null;
+    let first = null;
+    for (const heading of document.querySelectorAll("[data-anchor]")) {
+      if (!heading.getClientRects().length) continue;
+      first ??= heading;
+      if (!atBottom && heading.getBoundingClientRect().top > window.innerHeight / 3) break;
+      found = heading;
+    }
+    // Above the first heading, which includes the top and a bounce past it, the first heading stays marked.
+    return (found ?? first)?.dataset.anchor ?? null;
+  }
+
+  let reportedSection; // Undefined until the app has heard of this document.
+  let sectionFrame = 0;
+  function reportSection() {
+    sectionFrame = 0;
+    const anchor = currentHeading();
+    if (anchor === reportedSection) return;
+    reportedSection = anchor;
+    post("section", { anchor });
+  }
+  const watchSection = () => { sectionFrame ||= requestAnimationFrame(reportSection); };
+
   // ---- Find ----
 
   const BLOCKS = "p, li, h1, h2, h3, h4, h5, h6, pre, td, th, dt, dd, summary, blockquote, div, article";
@@ -620,7 +621,7 @@ const markus = (() => {
       if (parent.localName === "details") parent.open = true;
     }
     const { top, bottom, left, right } = range.getBoundingClientRect();
-    // Long lines in a source file can put a match past the side of the window.
+    // A wide table can put a match past the side of the window.
     const x = left < 0 || right > window.innerWidth ? left - window.innerWidth / 3 : 0;
     if (top >= 40 && bottom <= window.innerHeight - 40 && !x) return;
     goal = target = null;
@@ -741,6 +742,7 @@ const markus = (() => {
 
   document.addEventListener("scroll", () => {
     hideHints();
+    watchSection();
     scrollTimer ||= setTimeout(() => {
       scrollTimer = 0;
       noteTopBlock();
@@ -753,14 +755,14 @@ const markus = (() => {
     document.addEventListener(type, () => { target = goal = null; }, { passive: true });
   }
   document.addEventListener("mousedown", () => { hideHints(); clearFind(); });
-  window.addEventListener("resize", () => { hideHints(); keepTopBlock(); });
+  window.addEventListener("resize", () => { hideHints(); keepTopBlock(); watchSection(); });
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", reportBackground);
   reportBackground();
 
   return {
     render, scrollToAnchor, scrollTo, scrollLines, scrollHalfPages, scrollToEdge, scrollToHeading, finishGlide,
     setSmooth: (value) => { smooth = value; },
-    showHints, typeHint, hideHints, find, clearFind, clearLine,
+    currentHeading, showHints, typeHint, hideHints, find, clearFind, clearLine,
     setTheme,
     painted: () => new Promise((done) => {
       requestAnimationFrame(() => requestAnimationFrame(done));

@@ -65,40 +65,6 @@ final class TemporaryFolder {
         try FileManager.default.createSymbolicLink(at: link, withDestinationURL: large)
         #expect(throws: Renderer.TooLarge.self) { try Renderer.read(link) }
     }
-
-    @Test func showsTextFilesLiterally() {
-        let html = Renderer.html(for: Data("# <b>&".utf8), at: URL(filePath: "/a.txt"))
-        #expect(html == "<pre class=\"plain\">\n# &lt;b&gt;&amp;</pre>")
-    }
-
-    @Test(arguments: [("a.JS", "javascript"), ("x/Makefile", "makefile"), (".zshrc", "bash"), ("b.tsx", "typescript")])
-    func showsSourceFilesAsCode(_ name: String, _ language: String) {
-        let html = Renderer.html(for: Data("\na <b>".utf8), at: URL(filePath: "/" + name))
-        #expect(html == "<pre class=\"source\"><code class=\"language-\(language)\">\na &lt;b&gt;</code></pre>")
-    }
-
-    @Test(arguments: [("#!/bin/sh\necho", "bash"), ("#!/usr/bin/env python3", "python"),
-                      ("#!/usr/bin/env -S node --flag\n", "javascript"), ("#!/usr/bin/zsh -f", "bash")])
-    func readsTheLanguageOfAScript(_ text: String, _ language: String) {
-        #expect(Renderer.language(forScript: text) == language)
-        #expect(Renderer.html(for: Data(text.utf8), at: URL(filePath: "/bin/tool")).contains("language-\(language)"))
-    }
-
-    @Test(arguments: ["#!/usr/bin/env unknown", "#!", "no shebang"])
-    func leavesOtherScriptsPlain(_ text: String) {
-        #expect(Renderer.language(forScript: text) == nil)
-    }
-
-    /// Every language that the app names must be in the bundled highlight.js.
-    @Test func namesOnlyBundledLanguages() throws {
-        let web = URL(filePath: #filePath).appending(path: "../../../Resources/web").standardizedFileURL
-        let context = JSContext()!
-        context.evaluateScript(try String(contentsOf: web.appending(path: "highlight.js"), encoding: .utf8))
-        let names = Set(Renderer.languagesByExtension.values).union(Renderer.languagesByName.values)
-        for name in names {
-            #expect(context.evaluateScript("!!hljs.getLanguage('\(name)')").toBool(), "\(name)")
-        }
-    }
 }
 
 @Suite struct ConfigTests {
@@ -189,14 +155,10 @@ final class TemporaryFolder {
     @Test func opensDocumentsInMarkus() throws {
         let file = try folder.write("a file.md")
         #expect(LinkAction(URL(string: file.absoluteString + "#the-part")!) == .openDocument(file, anchor: "the-part"))
-        for name in ["a.txt", "a.swift", "a.sh", "a.py", "Makefile", ".zshrc"] {
-            let file = try folder.write(name)
-            #expect(LinkAction(file) == .openDocument(file, anchor: nil), "\(name)")
-        }
     }
 
     @Test func opensSafeFilesInTheirDefaultApp() throws {
-        for name in ["a.pdf", "a.png", "a.csv", "a.html", "a.svg"] {
+        for name in ["a.pdf", "a.png", "a.csv", "a.html", "a.svg", "a.txt"] {
             let file = try folder.write(name)
             #expect(LinkAction(file) == .openDefaultApp(file), "\(name)")
         }
@@ -323,9 +285,19 @@ final class TemporaryFolder {
         #expect(keys.press("shift+tab") == .unused)
     }
 
-    @Test func gCapitalOShowsTheOutline() {
-        #expect(type("g", "O") == [.outline])
+    @Test func goShowsTheOutlineAndGCapitalOHidesIt() {
+        #expect(type("g", "o") == [.showOutline])
+        #expect(type("g", "O") == [.hideOutline])
         #expect(type("o") == [])
+    }
+
+    @Test func hintLabelsAreOneLetterUntilThereAreTooMany() {
+        #expect(HintLabels.make(count: 3) == ["s", "a", "d"])
+        #expect(HintLabels.make(count: 14).count == 14)
+        let many = HintLabels.make(count: 15)
+        #expect(many.allSatisfy { $0.count == 2 })
+        #expect(Set(many).count == 15)
+        #expect(HintLabels.make(count: 0) == [])
     }
 
     @Test func aWrongKeyCancelsTheSequence() {
@@ -394,7 +366,7 @@ final class TemporaryFolder {
     @Test func builtInThemesLoadNothing() throws {
         let folder = URL(filePath: #filePath).appending(path: "../../../Resources/themes").standardizedFileURL
         let names = Theme.names(in: folder)
-        #expect(names == ["tokyo-night", "writer"])
+        #expect(names == ["writer"])
         for name in names {
             let css = try String(contentsOf: folder.appending(path: name + ".css"), encoding: .utf8)
             #expect(!Theme.loadsResources(css), "\(name)")

@@ -2,13 +2,21 @@ import AppKit
 import MarkusCore
 
 /// The list of headings beside the document.
+/// With keyboard focus, the active heading is marked, and the keys in `press` work, as on the home list.
 final class OutlineController: NSViewController, NSTableViewDataSource, NSTableViewDelegate {
     var onSelect: (Heading) -> Void = { _ in }
+    /// The keys have no more use here: Escape, or a jump.
+    var onLeave: () -> Void = {}
     var headings: [Heading] = [] {
         didSet {
-            table.reloadData()
+            reload()
             empty.isHidden = !headings.isEmpty
         }
+    }
+
+    /// The heading that the document is scrolled to. Its row is marked, unless the keys are in the outline.
+    var currentAnchor: String? {
+        didSet { if !hasKeys { markCurrent() } }
     }
 
     var colors: ThemeColors {
@@ -19,9 +27,17 @@ final class OutlineController: NSViewController, NSTableViewDataSource, NSTableV
         didSet { applyColors() }
     }
 
-    private let table = NSTableView()
+    private let table = OutlineTable()
     private let scroll = NSScrollView()
     private let empty = NSTextField(labelWithString: "No headings")
+    /// The letters on the rows that show, and the ones typed so far. Nil when `f` has not been pressed.
+    private var hints: (labels: [Int: String], typed: String)?
+
+    var isFocused: Bool { table.window?.firstResponder === table }
+    /// Set as the table gains or loses the keys, which is a moment before `isFocused` says so.
+    private var hasKeys = false
+    /// The headings that show, as indexes into `headings`. Lower levels show only under the active top-level section.
+    private var visible: [Int] = []
 
     init(colors: ThemeColors) {
         self.colors = colors
@@ -38,6 +54,9 @@ final class OutlineController: NSViewController, NSTableViewDataSource, NSTableV
         table.delegate = self
         table.target = self
         table.action = #selector(clicked)
+        table.allowsTypeSelect = false
+        table.focusRingType = .none
+        table.onFocus = { [weak self] focused in self?.focusChanged(focused) }
         table.intercellSpacing = .zero
         scroll.documentView = table
         scroll.hasVerticalScroller = true
@@ -70,21 +89,152 @@ final class OutlineController: NSViewController, NSTableViewDataSource, NSTableV
         table.rowHeight = 26 * zoom
         let inset = 10 * zoom
         scroll.contentInsets = NSEdgeInsets(top: inset, left: 0, bottom: inset, right: 0)
-        table.reloadData()
+        reload()
     }
 
+    private func reload() {
+        visible = visibleHeadings(active: hasKeys ? cursor : currentIndex)
+        table.reloadData()
+        if hasKeys { select(cursor.flatMap(visible.firstIndex(of:)) ?? 0) } else { markCurrent() }
+    }
+
+    private var currentIndex: Int? { headings.firstIndex { $0.anchor == currentAnchor } }
+
+    /// The heading under the cursor while the outline has the keys.
+    private var cursor: Int? {
+        visible.indices.contains(table.selectedRow) ? visible[table.selectedRow] : nil
+    }
+
+    /// The top two levels always show. A deeper heading shows only while the heading above it at those levels is
+    /// active, or holds the active heading, so the list stays short.
+    private func visibleHeadings(active: Int?) -> [Int] {
+        let cutoff = (headings.map(\.level).min() ?? 1) + 1
+        let owner = active.flatMap { (0...$0).reversed().first { headings[$0].level <= cutoff } }
+        var section: Int?
+        return headings.indices.filter { index in
+            if headings[index].level <= cutoff {
+                section = index
+                return true
+            }
+            return section == nil || section == owner
+        }
+    }
+
+    /// Shows the headings that go with `active`, and marks it.
+    private func show(active: Int?) {
+        let next = visibleHeadings(active: active)
+        if next != visible {
+            visible = next
+            table.reloadData()
+        }
+        if let active, let row = visible.firstIndex(of: active) { select(row) } else { table.deselectAll(nil) }
+    }
+
+    /// Marks the row of the current heading, and keeps it in view.
+    private func markCurrent() { show(active: currentIndex) }
+
     func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
-        SelectedRow(colors: colors)
+        SelectedRow(colors: colors) { [weak self] in self?.hasKeys ?? false }
     }
 
     @objc private func clicked() {
-        if headings.indices.contains(table.clickedRow) { onSelect(headings[table.clickedRow]) }
+        if visible.indices.contains(table.clickedRow) { onSelect(headings[visible[table.clickedRow]]) }
     }
 
-    func numberOfRows(in tableView: NSTableView) -> Int { headings.count }
+    /// Takes the keyboard from the page.
+    func focus() {
+        view.window?.makeFirstResponder(table)
+    }
+
+    private func focusChanged(_ focused: Bool) {
+        hasKeys = focused
+        hints = nil
+        table.reloadData()
+        if focused {
+            // Start at the current heading.
+            show(active: currentIndex ?? visible.first)
+        } else {
+            markCurrent()
+        }
+        table.enumerateAvailableRowViews { row, _ in row.needsDisplay = true }
+    }
+
+    private func select(_ row: Int) {
+        guard visible.indices.contains(row) else { return }
+        table.selectRowIndexes([row], byExtendingSelection: false)
+        table.scrollRowToVisible(row)
+    }
+
+    private func jump(to row: Int) {
+        guard visible.indices.contains(row) else { return }
+        select(row)
+        onSelect(headings[visible[row]])
+        onLeave()
+    }
+
+    /// Moves the cursor, which opens the section it enters and closes the one it leaves.
+    private func move(to row: Int) {
+        guard visible.indices.contains(row) else { return }
+        show(active: visible[row])
+    }
+
+    /// Handles a key while the outline has focus. Returns false if the outline does not use it.
+    func press(_ key: String) -> Bool {
+        if hints != nil {
+            typeHint(key)
+            return true
+        }
+        let row = max(table.selectedRow, 0)
+        let last = visible.count - 1
+        switch key {
+        case "escape": onLeave()
+        case "f": showHints()
+        // Tab cycles and the other keys stop at the ends, as in the home list.
+        case "tab": move(to: last < 0 ? 0 : (row + 1) % visible.count)
+        case "shift+tab": move(to: last < 0 ? 0 : (row + last) % visible.count)
+        case "j", "down": move(to: min(row + 1, last))
+        case "k", "up": move(to: max(row - 1, 0))
+        case "return", "shift+return": jump(to: row)
+        default: return false
+        }
+        return true
+    }
+
+    /// Marks each row that shows. Typing a label jumps to its heading, and any other key cancels.
+    private func showHints() {
+        let shown = table.rows(in: table.visibleRect)
+        let rows = Array(shown.location..<(shown.location + shown.length)).filter(visible.indices.contains)
+        guard !rows.isEmpty else { return }
+        hints = (Dictionary(uniqueKeysWithValues: zip(rows, HintLabels.make(count: rows.count))), "")
+        redrawHints()
+    }
+
+    private func typeHint(_ key: String) {
+        guard var current = hints else { return }
+        current.typed += key.lowercased()
+        if let row = current.labels.first(where: { $0.value == current.typed })?.key {
+            hints = nil
+            redrawHints()
+            jump(to: row)
+        } else if current.labels.values.contains(where: { $0.hasPrefix(current.typed) }) {
+            hints = current
+            redrawHints()
+        } else {
+            hints = nil
+            redrawHints()
+        }
+    }
+
+    private func redrawHints() {
+        let selected = table.selectedRow
+        table.reloadData()
+        select(selected)
+    }
+
+    func numberOfRows(in tableView: NSTableView) -> Int { visible.count }
 
     func tableView(_ tableView: NSTableView, viewFor column: NSTableColumn?, row: Int) -> NSView? {
-        let heading = headings[row]
+        let heading = headings[visible[row]]
         let top = headings.map(\.level).min() ?? 1
         let label = NSTextField(labelWithString: heading.title)
         label.lineBreakMode = .byTruncatingTail
@@ -94,21 +244,67 @@ final class OutlineController: NSViewController, NSTableViewDataSource, NSTableV
         label.translatesAutoresizingMaskIntoConstraints = false
         let cell = NSTableCellView()
         cell.addSubview(label)
-        NSLayoutConstraint.activate([
+        var constraints = [
             label.leadingAnchor.constraint(equalTo: cell.leadingAnchor, constant: (16 + CGFloat(heading.level - top) * 12) * zoom),
-            label.trailingAnchor.constraint(lessThanOrEqualTo: cell.trailingAnchor, constant: -12 * zoom),
             label.centerYAnchor.constraint(equalTo: cell.centerYAnchor),
-        ])
+        ]
+        if let hints, let text = hints.labels[row], text.hasPrefix(hints.typed) {
+            let tag = hintTag(text.uppercased())
+            cell.addSubview(tag)
+            constraints += [
+                tag.trailingAnchor.constraint(equalTo: cell.trailingAnchor, constant: -8 * zoom),
+                tag.centerYAnchor.constraint(equalTo: cell.centerYAnchor),
+                label.trailingAnchor.constraint(lessThanOrEqualTo: tag.leadingAnchor, constant: -6 * zoom),
+            ]
+        } else {
+            constraints.append(label.trailingAnchor.constraint(lessThanOrEqualTo: cell.trailingAnchor, constant: -12 * zoom))
+        }
+        NSLayoutConstraint.activate(constraints)
         return cell
+    }
+
+    /// Like a link label on the page: the text color as background.
+    private func hintTag(_ text: String) -> NSView {
+        let tag = NSTextField(labelWithString: " \(text) ")
+        tag.font = colors.font(size: 11 * zoom, weight: 6)
+        tag.textColor = colors.codeBackground
+        tag.drawsBackground = true
+        tag.backgroundColor = colors.foreground
+        tag.wantsLayer = true
+        tag.layer?.cornerRadius = 4 * zoom
+        tag.translatesAutoresizingMaskIntoConstraints = false
+        return tag
     }
 }
 
-/// A selected heading has the border color behind it and the accent bar beside it, as on the home list.
+/// A table that says when it gains or loses the keyboard.
+private final class OutlineTable: NSTableView {
+    var onFocus: (Bool) -> Void = { _ in }
+
+    override var acceptsFirstResponder: Bool { true }
+
+    override func becomeFirstResponder() -> Bool {
+        let accepted = super.becomeFirstResponder()
+        if accepted { onFocus(true) }
+        return accepted
+    }
+
+    override func resignFirstResponder() -> Bool {
+        let accepted = super.resignFirstResponder()
+        if accepted { onFocus(false) }
+        return accepted
+    }
+}
+
+/// A selected heading has the border color behind it and a bar beside it, as on the home list.
+/// The bar is the accent color while the outline has the keys, and muted while it only shows the place.
 private final class SelectedRow: NSTableRowView {
     private let colors: ThemeColors
+    private let hasKeys: () -> Bool
 
-    init(colors: ThemeColors) {
+    init(colors: ThemeColors, hasKeys: @escaping () -> Bool) {
         self.colors = colors
+        self.hasKeys = hasKeys
         super.init(frame: .zero)
     }
 
@@ -117,7 +313,7 @@ private final class SelectedRow: NSTableRowView {
     override func drawSelection(in dirtyRect: NSRect) {
         colors.border.setFill()
         bounds.fill()
-        colors.accent.setFill()
+        (hasKeys() ? colors.accent : colors.muted).setFill()
         NSRect(x: 0, y: 0, width: 3, height: bounds.height).fill()
     }
 

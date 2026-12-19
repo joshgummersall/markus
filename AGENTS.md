@@ -6,6 +6,19 @@
 
 The test web view is never on screen, so it draws no frames: code that waits on `requestAnimationFrame` must give tests a way to finish at once (see `finishGlide` in `Resources/web/page.js`).
 
+## Performance
+
+`scripts/benchmark.sh` measures these targets. It opens a window for about 10 seconds per run.
+
+| Action | Target | Median |
+|---|--:|--:|
+| Launch to a visible document | 500 ms | 386 ms |
+| Open a tab | 100 ms | 135 ms |
+| Show a saved change | 100 ms | 52 ms |
+| Open a 1 MB file | 1000 ms | 985 ms |
+
+Medians of 10 runs in December 2026 on an Apple silicon Mac. Opening a tab misses its target: most of the time goes to AppKit adding the native tab, and to loading iA's fonts.
+
 ## Release
 
 Release only when the user asks.

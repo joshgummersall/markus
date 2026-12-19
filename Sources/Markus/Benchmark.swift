@@ -1,6 +1,6 @@
 import AppKit
 
-/// Times the operations in README.md. Run it with scripts/benchmark.sh, which sets
+/// Times the operations in AGENTS.md. Run it with scripts/benchmark.sh, which sets
 /// MARKUS_BENCHMARK to a folder that holds small.md, second.md and large.md.
 enum Benchmark {
     static func startIfRequested(app: AppDelegate) {

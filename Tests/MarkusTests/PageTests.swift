@@ -126,19 +126,6 @@ final class PageHarness: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
         #expect(html.contains("&lt;b&gt;"))
     }
 
-    @Test func highlightsAWholeSourceFile() async throws {
-        let page = try await PageHarness()
-        let text = String(repeating: "let value = \"<b>\" // note\n", count: 5_000)
-        try await page.run("markus.render(html, { base: 'file:///a.swift', remoteImages: true, isNew: true })",
-                           ["html": Renderer.code(text, language: "swift")])
-        let count = "return document.querySelectorAll('article .hljs-keyword').length"
-        for _ in 0..<300 where try await page.run(count) as? Int != 5_000 {
-            try await Task.sleep(for: .milliseconds(10))
-        }
-        #expect(try await page.run(count) as? Int == 5_000)
-        #expect(try await page.run("return document.querySelector('article code').textContent") as? String == text)
-    }
-
     @Test func updatesOnlyChangedBlocksAndKeepsThePlace() async throws {
         let page = try await PageHarness()
         let paragraphs = (0..<200).map { "Paragraph \($0)" }
@@ -192,28 +179,6 @@ final class PageHarness: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
         #expect((top ?? -1) >= 0 && (top ?? height) < height)
     }
 
-    @Test func scrollsToALineOfASourceFile() async throws {
-        let page = try await PageHarness()
-        let text = (1...500).map { "line \($0)" }.joined(separator: "\n") + "\n"
-        try await page.run("markus.render(html, { base: 'file:///a.txt', remoteImages: true, isNew: true })",
-                           ["html": Renderer.code(text, language: "plaintext")])
-        #expect(try await page.run("return markus.scrollToAnchor('L300')") as? String == "moved")
-        let top = try await page.run("return window.scrollY") as? Double ?? 0
-        #expect(top > 1000)
-        #expect(try await page.run("return markus.scrollToAnchor('L9999')") as? String == "moved")
-        #expect(try await page.run("return window.scrollY") as? Double ?? 0 > top)
-        #expect(try await page.run("return markus.scrollToAnchor('L1')") as? String == "moved")
-        #expect(try await page.run("return window.scrollY") as? Double == 0)
-        // The line asked for is marked, and clearing removes every mark.
-        _ = try await page.run("return markus.scrollToAnchor('L7')")
-        #expect(try await page.run("return document.querySelectorAll('.markus-line').length") as? Int ?? 0 >= 1)
-        _ = try await page.run("markus.clearLine()")
-        for _ in 0..<200 where try await page.run("return document.querySelectorAll('.markus-line').length") as? Int != 0 {
-            try await Task.sleep(for: .milliseconds(10))
-        }
-        #expect(try await page.run("return document.querySelectorAll('.markus-line').length") as? Int == 0)
-    }
-
     @Test func scrollsToALineOfAMarkdownFile() async throws {
         let page = try await PageHarness()
         // Front matter takes four lines, so the last paragraph is on line 1004.
@@ -238,17 +203,6 @@ final class PageHarness: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
         #expect(try await page.run("return kept.dataset.sourcepos.split(':')[0]") as? String == "83")
     }
 
-    @Test func movingDownKeepsTheSidewaysPlace() async throws {
-        let page = try await PageHarness()
-        let line = String(repeating: "x", count: 500) + "\n"
-        try await page.run("markus.render(html, { base: 'file:///a.swift', remoteImages: true, isNew: true })",
-                           ["html": Renderer.code(String(repeating: line, count: 400), language: "plaintext")])
-        try await page.run("window.scrollTo(200, 0); markus.scrollToEdge(true)")
-        try await page.settle()
-        #expect(try await page.run("return window.scrollX") as? Int == 200)
-        #expect(try await page.run("return window.scrollY") as? Int ?? 0 > 1000)
-    }
-
     @Test func movesByHeadingAndEdge() async throws {
         let page = try await PageHarness()
         let filler = String(repeating: "x\n\n", count: 60)
@@ -269,6 +223,34 @@ final class PageHarness: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
         #expect(try await page.run("return markus.scrollToEdge(false)") as? Bool == true)
         try await page.settle()
         #expect(try await page.run("return markus.scrollToEdge(false)") as? Bool == false)
+    }
+
+    @Test func namesTheSectionAtTheTopOfTheWindow() async throws {
+        let page = try await PageHarness()
+        let filler = String(repeating: "x\n\n", count: 60)
+        try await page.render("# One\n\n\(filler)## Two\n\n\(filler)### Three\n\n\(filler)## Four\n\nend\n")
+        func section() async throws -> String? { try await page.run("return markus.currentHeading()") as? String }
+        #expect(try await section() == "one")
+        // Text above the first heading, or a bounce past the top, still marks the first heading.
+        try await page.render("intro\n\n\(filler)# One\n\n\(filler)## Two\n")
+        #expect(try await section() == "one")
+        try await page.run("window.scrollTo(0, -50)")
+        #expect(try await section() == "one")
+        try await page.render("# One\n\n\(filler)## Two\n\n\(filler)### Three\n\n\(filler)## Four\n\nend\n")
+        try await page.run("markus.scrollToAnchor('three')")
+        #expect(try await section() == "three")
+        // A section counts once its heading is in the top third of the window.
+        try await page.run("markus.scrollToAnchor('two')")
+        let two = try await page.run("return scrollY") as? Double ?? 0
+        let third = try await page.run("return innerHeight / 3") as? Double ?? 0
+        try await page.run("window.scrollTo(0, y)", ["y": two - third * 0.8])
+        #expect(try await section() == "two")
+        try await page.run("window.scrollTo(0, y)", ["y": two - third * 1.5])
+        #expect(try await section() == "one")
+        // Text after the last subsection still belongs to it, and a short last section counts at the bottom.
+        try await page.run("markus.scrollToEdge(true)")
+        try await page.settle()
+        #expect(try await section() == "four")
     }
 
     @Test func jumpsWhenSmoothIsOff() async throws {

@@ -6,7 +6,7 @@ public enum KeyCommand: Equatable, Sendable {
     case switchTab(Int), goToTab(Int), closeTab, reopenTab
     case find, findNext(Int)
     case hints(background: Bool)
-    case outline, copyPath, help
+    case showOutline, hideOutline, copyPath, help
 
     /// Whether holding the key down may repeat the command.
     public var repeats: Bool {
@@ -41,7 +41,8 @@ public struct KeyReader {
         ("j  k  tab  return", "On a new tab: choose a recent file (tab wraps, j and k stop), open it (shift for a background tab)"),
         ("3gt", "Go to tab 3"),
         ("x  X", "Close tab, reopen closed tab"),
-        ("gO", "Show or hide the outline"),
+        ("go  gO", "Show the outline and move into it, hide the outline"),
+        ("f  tab  return", "In the outline: jump by letters, move (tab wraps, j and k stop), jump (esc to leave)"),
         ("yy", "Copy the file’s path"),
         ("?", "Show this list"),
     ]
@@ -58,7 +59,7 @@ public struct KeyReader {
         ("⌘[  ⌘]", "Back, forward"),
         ("⌘-click", "Open a link in a background tab"),
         ("⌘F  ⌘G  ⇧⌘G", "Find, next match, previous match"),
-        ("⌘B", "Show or hide the outline"),
+        ("⌘B", "Show the outline and move into it, or hide it"),
         ("⌘+  ⌘-  ⌘0", "Zoom in, zoom out, actual size"),
         ("⇧⌘C  ⇧⌘A", "Choose a theme, change the appearance"),
         ("⌃⌘F", "Full screen"),
@@ -114,7 +115,8 @@ public struct KeyReader {
         case "N": .findNext(-times)
         case "f": .hints(background: false)
         case "F": .hints(background: true)
-        case "gO": .outline
+        case "go": .showOutline
+        case "gO": .hideOutline
         case "yy": .copyPath
         case "?": .help
         default: nil

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Measures the performance targets in README.md, in milliseconds. Opens a window for about 10 seconds per run.
+# Measures the performance targets in AGENTS.md, in milliseconds. Opens a window for about 10 seconds per run.
 set -eu
 cd "$(dirname "$0")/.."
 runs="${1:-5}"

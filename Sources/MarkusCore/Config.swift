@@ -104,7 +104,7 @@ public struct Config: Equatable, Sendable {
         remote_images = true
 
         [view]
-        # "writer", "tokyo-night",
+        # "writer",
         # or the name of a file in themes/ without ".css"
         theme = "writer"
 

@@ -52,20 +52,14 @@ code, tt { padding: .15em .35em; border-radius: 5px; background: var(--code-bg);
 kbd { padding: .15em .4em; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 5px; background: var(--code-bg); }
 pre { margin: 0 0 1em; padding: 18px 22px; overflow-x: auto; line-height: 1.5; border-radius: 4px; background: var(--code-bg); }
 pre code { padding: 0; font-size: 1em; background: none; }
-pre.plain { padding: 0; white-space: pre-wrap; background: none; }
-/* A whole source file fills the window, and long lines scroll the page itself. */
-html:has(pre.source) { background: var(--code-bg); }
-article:has(> pre.source) { max-width: none; padding: 28px 32px 40vh; }
-pre.source { position: relative; isolation: isolate; margin: 0; padding: 0; overflow: visible; border-radius: 0; background: none; }
 
 .markus-code { position: relative; }
 .markus-copy { position: absolute; top: 8px; right: 8px; padding: 3px 9px; font: 12px system-ui; color: var(--muted); background: var(--bg); border: 1px solid var(--border); border-radius: 6px; opacity: 0; }
 .markus-code:hover .markus-copy { opacity: 1; }
 
 .markus-line { position: absolute; background: rgba(255, 216, 77, 0.35); opacity: 0; transition: opacity 0.3s; pointer-events: none; z-index: -1; }
-article:not(:has(> pre.source)) { position: relative; isolation: isolate; }
+article { position: relative; isolation: isolate; }
 article > .markus-line { left: 16px; right: 16px; }
-pre.source > .markus-line { left: -32px; right: -32px; }
 .markus-line.on { opacity: 1; }
 ::highlight(markus-match) { background-color: var(--selection); }
 ::highlight(markus-current) { color: #1f1f1f; background-color: #ffd84d; }
@@ -92,4 +86,4 @@ th { font-weight: 600; }
 .hljs-keyword, .hljs-title { font-weight: 600; }
 
 /* Blocks far from the screen skip layout and painting, which keeps long documents small in memory. */
-article:not(:has(> pre.source)) > * { content-visibility: auto; contain-intrinsic-block-size: auto 120px; }
+article > * { content-visibility: auto; contain-intrinsic-block-size: auto 120px; }

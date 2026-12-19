@@ -5,8 +5,7 @@ A fast, native Mac app for reading Markdown.
 - Live reload that keeps your place
 - Native tabs, with back and forward history in each tab
 - Light and dark mode, and themes in plain CSS
-- Find, zoom, a heading outline and highlighted code
-- Source files too, such as JavaScript, shell and Python, with highlighting
+- Find, zoom, a heading outline that follows your place, and highlighted code blocks
 - Read-only: ⌘E opens the file in your editor
 
 ## Install
@@ -28,7 +27,7 @@ brew install --cask font-ia-writer-quattro font-ia-writer-mono
 
 ## Use
 
-Open files from Finder, by dropping them on the window, with ⌘O (recent files) or ⇧⌘O (any file), or with `markus notes.md`. `markus main.swift:42` opens a file at line 42, and `markus README.md#install` opens it at a heading. In Markdown, a line goes to the block that holds it.
+Open files from Finder, by dropping them on the window, with ⌘O (recent files) or ⇧⌘O (any file), or with `markus notes.md`. `markus notes.md:42` opens a file at the block that holds line 42, and `markus README.md#install` opens it at a heading. Markus opens Markdown files only.
 
 | Action | Keys |
 |---|---|
@@ -42,7 +41,7 @@ Open files from Finder, by dropping them on the window, with ⌘O (recent files)
 | Browse for a file | ⇧⌘O |
 | Find an open file by name or folder | ⌘P |
 | Find, next, previous | ⌘F, ⌘G, ⇧⌘G |
-| Show or hide the outline | ⌘B |
+| Show the outline and move into it, or hide it | ⌘B |
 | Choose a theme | ⇧⌘C |
 | Switch between Match System, Light and Dark | ⇧⌘A |
 | Open in your editor | ⌘E |
@@ -58,9 +57,10 @@ Vim-style keys also work. Press `?`, or choose Help > Keyboard Shortcuts, to see
 | `/` `n` `N`, `esc` | Find (smart case), next, previous, clear the highlight |
 | `gt` `gT`, and `3gt` | Next and previous tab, go to tab 3 |
 | `x` `X` | Close the tab, reopen a closed tab |
-| `gO`, `yy` | Show the outline, copy the file's path |
+| `go` `gO`, `yy` | Show the outline and move into it, hide the outline, copy the file's path |
+| In the outline: `f`, `tab` `shift+tab`, `return`, `esc` | Jump to a heading by typing its label, move between headings, jump to the heading, leave |
 
-Links to Markdown, text and source files open in the same tab, and scripts show as text. Web links open in your browser. Other documents open in their default app. Folders, apps and other files that could run are only shown in Finder.
+Links to Markdown files open in the same tab. Web links open in your browser. Other documents open in their default app. Folders, apps and other files that could run are only shown in Finder.
 
 Scripts in documents never run. Footnotes show as plain text [for now](https://github.com/joshgummersall/markus/issues/1).
 
@@ -71,8 +71,8 @@ The first time you open each new version, macOS asks again whether Markus may re
 To let an agent show you a file, add this to your `CLAUDE.md` or `AGENTS.md`:
 
 ```md
-To show the user a file or a code location, run `markus <path>[:line]`.
-For Markdown, `markus <path>#heading` opens at a heading. Run `markus --help` for the forms.
+To show the user a Markdown file, run `markus <path>[:line]`, or `markus <path>#heading` to open at a heading.
+Markus opens Markdown only. Run `markus --help` for the forms.
 ```
 
 ## Settings
@@ -84,7 +84,7 @@ editor = "default"      # or an app name, such as "VimR"
 remote_images = true
 
 [view]
-theme = "writer"        # or "tokyo-night", or the name of your own theme
+theme = "writer"        # or the name of your own theme
 appearance = "system"   # or "light", "dark"
 zoom = 1.0
 outline = false         # true shows the outline at launch
@@ -101,7 +101,7 @@ Markus never edits this file, so it is safe to keep in chezmoi or another dotfil
 
 ## Themes
 
-Markus comes with Writer, modeled on iA Writer, and Tokyo Night. Press ⇧⌘C to try them. To keep one, set `theme` in the settings file.
+Markus comes with Writer, modeled on iA Writer. Press ⇧⌘C to choose a theme. To keep one, set `theme` in the settings file.
 
 To add your own, put a `.css` file in `~/.config/markus/themes/`. Start from [writer.css](Resources/themes/writer.css). A theme needs only colors; the typography comes from [base.css](Resources/web/base.css) unless the theme changes it. Markus does not load a theme that uses `url()` for anything but `data:`, because such a theme could send details of your documents to a server.
 
@@ -120,17 +120,8 @@ scripts/install.sh      # builds, installs to /Applications and ~/.local/bin, an
 scripts/build.sh        # builds dist/Markus.app
 scripts/test.sh         # runs the tests
 scripts/test-launch.sh  # checks that each kind of launch shows a window
-scripts/benchmark.sh    # measures the targets below
+scripts/benchmark.sh    # measures the performance targets in AGENTS.md
 ```
-
-| Action | Target | Median |
-|---|--:|--:|
-| Launch to a visible document | 500 ms | 386 ms |
-| Open a tab | 100 ms | 135 ms |
-| Show a saved change | 100 ms | 52 ms |
-| Open a 1 MB file | 1000 ms | 985 ms |
-
-Medians of 10 runs in December 2026 on an Apple silicon Mac. Opening a tab misses its target: most of the time goes to AppKit adding the native tab, and to loading iA's fonts.
 
 To release, set `VERSION`, commit, and push a matching tag such as `v0.2.0`. GitHub Actions builds the app, publishes it, and updates the [Homebrew tap](https://github.com/joshgummersall/homebrew-markus).
 
@@ -138,4 +129,4 @@ To release, set `VERSION`, commit, and push a matching tag such as `v0.2.0`. Git
 
 ## License
 
-[MIT](LICENSE). Markus includes [highlight.js](Resources/web/highlight.LICENSE) (BSD 3-Clause), [swift-cmark](https://github.com/swiftlang/swift-cmark) (BSD 2-Clause), [TOMLDecoder](https://github.com/dduan/TOMLDecoder) (MIT) and colors from [Tokyo Night](https://github.com/folke/tokyonight.nvim) (Apache 2.0, changed).
+[MIT](LICENSE). Markus includes [highlight.js](Resources/web/highlight.LICENSE) (BSD 3-Clause), [swift-cmark](https://github.com/swiftlang/swift-cmark) (BSD 2-Clause) and [TOMLDecoder](https://github.com/dduan/TOMLDecoder) (MIT).

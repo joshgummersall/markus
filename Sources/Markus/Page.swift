@@ -13,6 +13,8 @@ enum PageEvent {
     case anchor(String)
     case hover(String)
     case scroll(Double)
+    /// The heading that the top of the window is under, or nil above the first one.
+    case section(String?)
     case copy(String)
     case background(NSColor)
     case crashed
@@ -173,6 +175,7 @@ final class Page: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         case "anchor": onEvent(.anchor(body["anchor"] as? String ?? ""))
         case "hover": onEvent(.hover(body["href"] as? String ?? ""))
         case "scroll": onEvent(.scroll(body["y"] as? Double ?? 0))
+        case "section": onEvent(.section(body["anchor"] as? String))
         case "copy": onEvent(.copy(body["text"] as? String ?? ""))
         case "background":
             if let color = Self.color(body["color"] as? String ?? "") {

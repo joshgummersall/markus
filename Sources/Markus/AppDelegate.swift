@@ -256,7 +256,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     @objc func openDocument(_ sender: Any?) {
         let panel = NSOpenPanel()
         panel.allowsMultipleSelection = true
-        panel.allowedContentTypes = Self.markdownTypes + [.plainText, .json, .yaml, .xml]
+        panel.allowedContentTypes = Self.markdownTypes
         if panel.runModal() == .OK { open(panel.urls) }
     }
 
@@ -376,6 +376,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     @objc func toggleOutline(_ sender: Any?) {
         settings.override { $0.outline.toggle() }
+        if settings.config.outline { currentTab?.focusOutline() }
     }
 
     @objc func zoomIn(_ sender: Any?) { zoom(by: 1.1) }
@@ -464,6 +465,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             return currentTab?.canGoForward ?? false
         case #selector(toggleOutline):
             item.state = settings.config.outline ? .on : .off
+            return currentTab?.hasOutline ?? false
         case #selector(chooseAppearance):
             item.state = item.representedObject as? String == settings.config.appearance.rawValue ? .on : .off
         default:

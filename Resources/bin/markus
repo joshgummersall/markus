@@ -5,7 +5,7 @@ app="$(dirname "$(realpath "$0")")/../../.."
 case "$1" in
   -h|--help)
     cat <<'EOF2'
-Usage: markus [FILE[:LINE]|FILE#HEADING ...]
+Usage: markus [FILE.md[:LINE]|FILE.md#HEADING ...]
        markus --make-default   Open Markdown files in Markus by default
        markus --version        Show the version
 
@@ -13,14 +13,14 @@ Markus shows a file in a window for a person to read. It prints nothing and
 returns at once, so do not wait on it or read its output.
 
   markus plan.md                Open a file. Relative paths work.
-  markus plan.md:42             Open at line 42. In Markdown, at the block that holds it.
+  markus plan.md:42             Open at line 42, at the block that holds it.
   markus plan.md#install        Open a Markdown file at the heading "Install". Case does not matter.
-  markus main.swift#L42         Open a source file at line 42.
   markus a.md b.md              Open each file in its own tab.
 
-Markdown renders. Source files show highlighted.
+Markus shows Markdown files only. For code, open an editor instead.
+A file that is not Markdown prints "markus: not a Markdown file" and exits 1.
 A file that does not exist prints "markus: no such file" and exits 1.
-Use it to show a person a report, plan or code location, then link the path.
+Use it to show a person a report or plan, then link the path.
 EOF2
     exit 0 ;;
   --version)
@@ -35,7 +35,7 @@ for file in "$@"; do
   shift
   line=
   anchor=
-  # A name that is not a file and has #NAME means that heading (or #L42, that line) of the file before it.
+  # A name that is not a file and has #NAME means that heading of the file before it.
   if [ ! -f "$file" ] && [ "${file#*#}" != "$file" ]; then
     anchor="${file#*#}"
     file="${file%%#*}"
@@ -49,6 +49,10 @@ for file in "$@"; do
     esac
   fi
   if [ -f "$file" ]; then
+    case "$file" in
+      *.[Mm][Dd]|*.[Mm][Aa][Rr][Kk][Dd][Oo][Ww][Nn]|*.[Mm][Dd][Oo][Ww][Nn]|*.[Mm][Kk][Dd]) ;;
+      *) echo "markus: not a Markdown file: $file" >&2; status=1; continue ;;
+    esac
     case "$file" in /*) ;; *) file="$PWD/$file" ;; esac
     if [ -n "$line" ] || [ -n "$anchor" ]; then
       # open drops a line or heading from a file URL, so the app gets it in a markus: URL.

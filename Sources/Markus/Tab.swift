@@ -12,7 +12,11 @@ struct Place {
 final class Tab: NSObject, NSWindowDelegate {
     let window: NSWindow
     /// The document on screen, or nil for an empty tab.
-    private(set) var place: Place?
+    private(set) var place: Place? {
+        didSet {
+            if place?.url != oldValue?.url { setOutline(visible: app.settings.config.outline && hasOutline) }
+        }
+    }
     /// When this was last the front tab.
     private(set) var lastUsed = Date.distantPast
     private var backward: [Place] = []
@@ -32,11 +36,17 @@ final class Tab: NSObject, NSWindowDelegate {
     private weak var welcomeView: NSView?
     private weak var recentList: RecentList?
     private weak var welcomeLabel: NSTextField?
+    private weak var unsupportedView: NSView?
+    private weak var unsupportedLabel: NSTextField?
     private var appearanceObservation: NSKeyValueObservation?
     private var headings: [Heading] = [] {
         didSet { outline?.headings = headings }
     }
     private weak var outline: OutlineController?
+    /// Kept here because the outline is built only when first shown, after the page has reported.
+    private var section: String? {
+        didSet { outline?.currentAnchor = section }
+    }
     private var page: Page?
     private var watcher: FileWatcher?
     private var shownData: Data?
@@ -124,10 +134,15 @@ final class Tab: NSObject, NSWindowDelegate {
         let outline = OutlineController(colors: themeColors())
         outline.zoom = app.settings.config.zoom
         outline.headings = headings
-        outline.onSelect = { [weak self] heading in self?.jump(to: heading.anchor) }
+        outline.currentAnchor = section
+        outline.onSelect = { [weak self] heading in
+            self?.jump(to: heading.anchor)
+            self?.focusPage()
+        }
+        outline.onLeave = { [weak self] in self?.focusPage() }
         self.outline = outline
         let item = NSSplitViewItem(sidebarWithViewController: outline)
-        item.minimumThickness = 160
+        item.minimumThickness = 192
         item.maximumThickness = 400
         split.insertSplitViewItem(item, at: 0)
         return item
@@ -158,7 +173,7 @@ final class Tab: NSObject, NSWindowDelegate {
 
     private func welcome() -> NSView {
         let colors = themeColors()
-        let label = NSTextField(labelWithString: "Drop a Markdown or source file here, or press ⌘O")
+        let label = NSTextField(labelWithString: "Drop a Markdown file here, or press ⌘O")
         label.textColor = colors.muted
         label.font = colors.font(size: 15 * app.settings.config.zoom)
         welcomeLabel = label
@@ -185,6 +200,32 @@ final class Tab: NSObject, NSWindowDelegate {
         return box
     }
 
+    /// The notice for a file that is not Markdown, centered like the home page.
+    private func unsupported() -> NSView {
+        let label = NSTextField(wrappingLabelWithString: "Markus shows Markdown files only.\nPress ⌘E to open it in your editor.")
+        label.alignment = .center
+        unsupportedLabel = label
+        let column = NSStackView(views: [label])
+        column.translatesAutoresizingMaskIntoConstraints = false
+        let box = NSView()
+        box.addSubview(column)
+        NSLayoutConstraint.activate([
+            column.centerXAnchor.constraint(equalTo: box.centerXAnchor),
+            column.centerYAnchor.constraint(equalTo: box.centerYAnchor),
+            column.widthAnchor.constraint(lessThanOrEqualTo: box.widthAnchor, constant: -40),
+        ])
+        styleUnsupported()
+        return box
+    }
+
+    private func styleUnsupported() {
+        guard let label = unsupportedLabel else { return }
+        let colors = themeColors()
+        label.font = colors.font(size: 15 * app.settings.config.zoom)
+        label.textColor = colors.muted
+        content.background = colors.background
+    }
+
     private func showInStack(_ view: NSView) {
         stack.addView(view, in: .top)
         view.setContentHuggingPriority(.init(1), for: .vertical)
@@ -195,7 +236,14 @@ final class Tab: NSObject, NSWindowDelegate {
 
     /// Starts the web view. Restored tabs wait for this until they are first shown.
     private func activate() {
-        guard page == nil, place != nil else { return }
+        guard page == nil, unsupportedView == nil, let place else { return }
+        guard Renderer.isMarkdown(place.url) else {
+            let view = unsupported()
+            unsupportedView = view
+            showInStack(view)
+            settingsChanged()
+            return
+        }
         let page = Page.take(css: app.settings.themeCSS, remoteImages: remoteImages)
         self.page = page
         page.onEvent = { [weak self] event in self?.handle(event) }
@@ -279,7 +327,7 @@ final class Tab: NSObject, NSWindowDelegate {
     ) async -> Result<(data: Data, html: String)?, any Error> {
         Result {
             let data = try Renderer.read(url)
-            return data == shown ? nil : (data, Renderer.html(for: data, at: url))
+            return data == shown ? nil : (data, Renderer.html(for: data))
         }
     }
 
@@ -287,6 +335,7 @@ final class Tab: NSObject, NSWindowDelegate {
     func restyle() {
         let colors = themeColors()
         outline?.colors = colors
+        styleUnsupported()
         guard place == nil, let recentList else { return }
         let zoom = app.settings.config.zoom
         recentList.colors = colors
@@ -301,7 +350,7 @@ final class Tab: NSObject, NSWindowDelegate {
         restyle()
         refreshBanner()
         let config = app.settings.config
-        setOutline(visible: config.outline)
+        setOutline(visible: config.outline && hasOutline)
         guard let page else {
             remoteImages = config.remoteImages
             return
@@ -342,6 +391,8 @@ final class Tab: NSObject, NSWindowDelegate {
             guard shownData != nil else { return }
             place?.scroll = y
             app.saveSessionSoon()
+        case .section(let anchor):
+            section = anchor
         case .copy(let text):
             copy(text)
         case .background(let color):
@@ -503,6 +554,7 @@ final class Tab: NSObject, NSWindowDelegate {
             }
             return true
         }
+        if let outline, outline.isFocused, outline.press(key) { return true }
         if key == "escape" {
             keys.reset()
             if stack.views.contains(where: { $0 is FindBar && !$0.isHidden }) {
@@ -549,7 +601,8 @@ final class Tab: NSObject, NSWindowDelegate {
             }
         case .copyPath: copyPath()
         case .help: app.showKeys(nil)
-        case .outline: app.toggleOutline(nil)
+        case .showOutline: showOutline()
+        case .hideOutline: hideOutline()
         case .closeTab: window.performClose(nil)
         case .reopenTab: app.reopenClosedTab(nil)
         case .switchTab(let count): app.switchTab(by: count)
@@ -557,9 +610,33 @@ final class Tab: NSObject, NSWindowDelegate {
         }
     }
 
+    /// Only a Markdown file has headings. The home page and the notice for other files have none.
+    var hasOutline: Bool { place.map { Renderer.isMarkdown($0.url) } ?? false }
+
+    /// Shows the outline and gives it the keys. If it is already open, only gives it the keys.
+    private func showOutline() {
+        guard hasOutline else {
+            toast.show("Only Markdown files have an outline")
+            return
+        }
+        if outline != nil, !outlineItem.isCollapsed { focusOutline() } else { app.toggleOutline(nil) } // Showing it also gives it the keys.
+    }
+
+    private func hideOutline() {
+        if outline != nil, !outlineItem.isCollapsed { app.toggleOutline(nil) }
+    }
+
+    /// Gives the outline the keys. Esc gives them back to the document.
+    func focusOutline() {
+        guard hasOutline else { return }
+        // The outline may still be sliding in.
+        DispatchQueue.main.async { [weak self] in self?.outline?.focus() }
+    }
+
     private func setOutline(visible: Bool) {
         let isVisible = outline != nil && !outlineItem.isCollapsed
         guard visible != isVisible else { return }
+        if !visible, outline?.isFocused == true { focusPage() }
         // A new item starts collapsed, so that it can slide in.
         if outline == nil { outlineItem.isCollapsed = true }
         let isOnScreen = window.occlusionState.contains(.visible)
@@ -590,11 +667,14 @@ final class Tab: NSObject, NSWindowDelegate {
         shownData = nil
         page?.webView.removeFromSuperview()
         page = nil
+        unsupportedView?.removeFromSuperview()
+        unsupportedView = nil
         backward = []
         forward = []
         place = nil
         anchor = nil
         headings = []
+        section = nil
         fileProblem = nil
         isBlocked = false
         showsHints = false
