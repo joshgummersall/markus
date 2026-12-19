@@ -454,16 +454,29 @@ const markus = (() => {
     return glideTo((goal ?? window.scrollY) + distance * (1 + (HOLD_SPEED - 1) * held));
   }
 
+  // Layout rounding can leave the real edge a pixel short of the computed one, so a glide
+  // that aims at an edge counts as arrived when it is this close.
+  const EDGE_SLACK = 2;
+  const reach = (y, limit) => (y <= 0 || y >= limit ? EDGE_SLACK : 0.5);
+
+  // The window height counts a horizontal scrollbar, which the page cannot scroll under.
+  const maxScroll = () => document.documentElement.scrollHeight - document.documentElement.clientHeight;
+
   // Returns whether the page will move.
   function glideTo(y) {
     target = null;
-    const limit = document.documentElement.scrollHeight - window.innerHeight;
+    const limit = maxScroll();
     const isMoving = goal !== null;
     if (!isMoving) {
       glideY = window.scrollY;
       velocity = 0;
     }
     goal = Math.max(0, Math.min(limit, y));
+    // Already at the edge: a held key must not restart the spring on every repeat.
+    if (!isMoving && Math.abs(goal - window.scrollY) < Math.max(1, reach(goal, limit))) {
+      goal = null;
+      return false;
+    }
     const moves = isMoving || goal !== window.scrollY;
     if (!smooth || matchMedia("(prefers-reduced-motion: reduce)").matches) {
       window.scrollTo(window.scrollX, goal);
@@ -479,14 +492,20 @@ const markus = (() => {
     if (goal === null) return;
     let time = Math.max(0, Math.min(now - lastFrame, 100)) / 1000;
     lastFrame = now;
+    const limit = maxScroll();
     // Small steps keep the spring steady when a frame comes late.
     while (time > 0) {
       const step = Math.min(time, 0.004);
       velocity += (SPRING * SPRING * (goal - glideY) - 2 * SPRING * velocity) * step;
       glideY += velocity * step;
+      // Speed built up by a held key must not carry past an edge and spring back.
+      if (glideY <= 0 || glideY >= limit) {
+        glideY = Math.max(0, Math.min(limit, glideY));
+        velocity = 0;
+      }
       time -= step;
     }
-    if (Math.abs(goal - glideY) < 0.5 && Math.abs(velocity) < 20) {
+    if (Math.abs(goal - glideY) < reach(goal, limit) && Math.abs(velocity) < 20) {
       window.scrollTo(window.scrollX, goal);
       goal = null;
       return;
