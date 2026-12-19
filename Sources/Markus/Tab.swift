@@ -14,9 +14,11 @@ final class Tab: NSObject, NSWindowDelegate {
     /// The document on screen, or nil for an empty tab.
     private(set) var place: Place? {
         didSet {
-            if place?.url != oldValue?.url { setOutline(visible: app.settings.config.outline && hasOutline) }
+            if place?.url != oldValue?.url { setOutline(visible: showsOutline && hasOutline) }
         }
     }
+    /// Each tab has its own outline switch. A new tab starts with the `outline` setting.
+    private(set) var showsOutline = false
     /// When this was last the front tab.
     private(set) var lastUsed = Date.distantPast
     private var backward: [Place] = []
@@ -24,6 +26,8 @@ final class Tab: NSObject, NSWindowDelegate {
 
     private unowned let app: AppDelegate
     private let split = NSSplitViewController()
+    /// True when settings changed while this tab was out of sight.
+    private var hasOldSettings = false
     // Building these takes a third of the time to open a tab, so they wait until first use.
     private lazy var outlineItem = makeOutline()
     private lazy var findBar = makeFindBar()
@@ -69,6 +73,7 @@ final class Tab: NSObject, NSWindowDelegate {
         self.place = place
         self.anchor = anchor
         remoteImages = app.settings.config.remoteImages
+        showsOutline = app.settings.config.outline
         window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 960, height: 1000),
             styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: true)
@@ -345,12 +350,23 @@ final class Tab: NSObject, NSWindowDelegate {
         content.background = colors.background
     }
 
+    /// A tab out of sight waits until it is shown. With many tabs open, changing every one at once
+    /// makes each setting slow, and each page needs a new layout.
     func settingsChanged() {
+        guard window.occlusionState.contains(.visible) || window.isKeyWindow else {
+            hasOldSettings = true
+            return
+        }
+        hasOldSettings = false
+        applySettings()
+    }
+
+    private func applySettings() {
         outline?.zoom = app.settings.config.zoom
         restyle()
         refreshBanner()
         let config = app.settings.config
-        setOutline(visible: config.outline && hasOutline)
+        setOutline(visible: showsOutline && hasOutline)
         guard let page else {
             remoteImages = config.remoteImages
             return
@@ -621,11 +637,18 @@ final class Tab: NSObject, NSWindowDelegate {
             toast.show("Only Markdown files have an outline")
             return
         }
-        if outline != nil, !outlineItem.isCollapsed { focusOutline() } else { app.toggleOutline(nil) } // Showing it also gives it the keys.
+        if outline != nil, !outlineItem.isCollapsed { focusOutline() } else { toggleOutline() } // Showing it also gives it the keys.
     }
 
     private func hideOutline() {
-        if outline != nil, !outlineItem.isCollapsed { app.toggleOutline(nil) }
+        if outline != nil, !outlineItem.isCollapsed { toggleOutline() }
+    }
+
+    /// Shows or hides the outline in this tab only. Showing it also gives it the keys.
+    func toggleOutline() {
+        showsOutline.toggle()
+        setOutline(visible: showsOutline && hasOutline)
+        if showsOutline { focusOutline() }
     }
 
     /// Gives the outline the keys. Esc gives them back to the document.
@@ -694,11 +717,15 @@ final class Tab: NSObject, NSWindowDelegate {
     func windowDidBecomeKey(_ notification: Notification) {
         lastUsed = .now
         activate()
+        if hasOldSettings { settingsChanged() }
         app.saveSessionSoon()
     }
 
     func windowDidChangeOcclusionState(_ notification: Notification) {
-        if window.occlusionState.contains(.visible) { activate() }
+        if window.occlusionState.contains(.visible) {
+            activate()
+            if hasOldSettings { settingsChanged() }
+        }
     }
 
     func windowDidResize(_ notification: Notification) { app.saveSessionSoon() }

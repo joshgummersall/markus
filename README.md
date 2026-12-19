@@ -87,7 +87,7 @@ remote_images = true
 theme = "writer"        # or the name of your own theme
 appearance = "system"   # or "light", "dark"
 zoom = 1.0
-outline = false         # true shows the outline at launch
+outline = false         # true shows the outline in each new tab
 smooth = true           # false makes keys jump instead of glide
 
 [fonts]

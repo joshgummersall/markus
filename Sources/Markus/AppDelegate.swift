@@ -375,8 +375,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     }
 
     @objc func toggleOutline(_ sender: Any?) {
-        settings.override { $0.outline.toggle() }
-        if settings.config.outline { currentTab?.focusOutline() }
+        currentTab?.toggleOutline()
     }
 
     @objc func zoomIn(_ sender: Any?) { zoom(by: 1.1) }
@@ -464,7 +463,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         case #selector(goForward):
             return currentTab?.canGoForward ?? false
         case #selector(toggleOutline):
-            item.state = settings.config.outline ? .on : .off
+            item.state = currentTab?.showsOutline == true ? .on : .off
             return currentTab?.hasOutline ?? false
         case #selector(chooseAppearance):
             item.state = item.representedObject as? String == settings.config.appearance.rawValue ? .on : .off
