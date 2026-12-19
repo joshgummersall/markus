@@ -388,7 +388,7 @@ const markus = (() => {
   // Text wraps differently at a new width, so this keeps the same block at the top.
   function keepTopBlock() {
     if (!topBlock?.node.isConnected || target !== null || goal !== null) return;
-    window.scrollBy(0, topBlock.node.getBoundingClientRect().top - topBlock.top);
+    window.scrollTo(window.scrollX, window.scrollY + topBlock.node.getBoundingClientRect().top - topBlock.top);
   }
 
   // The app paints this color behind the page, where it shows while the page changes size.
@@ -625,7 +625,9 @@ const markus = (() => {
     const x = left < 0 || right > window.innerWidth ? left - window.innerWidth / 3 : 0;
     if (top >= 40 && bottom <= window.innerHeight - 40 && !x) return;
     goal = target = null;
-    window.scrollBy(x, top >= 40 && bottom <= window.innerHeight - 40 ? 0 : top - window.innerHeight / 3);
+    // scrollTo, not scrollBy: after a long scrollBy WebKit can leave the new place blank until the next scroll.
+    const dy = top >= 40 && bottom <= window.innerHeight - 40 ? 0 : top - window.innerHeight / 3;
+    window.scrollTo(window.scrollX + x, window.scrollY + dy);
   }
 
   // Call after the page's text nodes change.
