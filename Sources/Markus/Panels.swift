@@ -59,7 +59,7 @@ final class OutlineController: NSViewController, NSTableViewDataSource, NSTableV
         table.onFocus = { [weak self] focused in self?.focusChanged(focused) }
         table.intercellSpacing = .zero
         scroll.documentView = table
-        scroll.hasVerticalScroller = true
+        scroll.hasVerticalScroller = false // With a mouse attached, macOS shows a legacy scroller even when nothing overflows.
         scroll.automaticallyAdjustsContentInsets = false
         scroll.contentInsets = NSEdgeInsets(top: 10, left: 0, bottom: 10, right: 0)
         let box = NSView()
