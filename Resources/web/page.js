@@ -639,6 +639,14 @@ const markus = (() => {
   function clearFind() {
     search = null;
     CSS.highlights.clear();
+    repaint();
+  }
+
+  // WebKit can leave slivers of a cleared highlight on screen, so make it paint the article again.
+  function repaint() {
+    const article = document.querySelector("article");
+    article.style.opacity = "0.999";
+    requestAnimationFrame(() => { article.style.opacity = ""; });
   }
 
   // ---- Link hints ----

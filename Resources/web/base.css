@@ -86,4 +86,3 @@ th { font-weight: 600; }
 .hljs-keyword, .hljs-title { font-weight: 600; }
 
 /* Blocks far from the screen skip layout and painting, which keeps long documents small in memory. */
-article > * { content-visibility: auto; contain-intrinsic-block-size: auto 120px; }

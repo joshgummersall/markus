@@ -517,7 +517,9 @@ final class Tab: NSObject, NSWindowDelegate {
         Task {
             let (number, total) = await page.find(text, step: step)
             findBar.report(number: number, total: total)
-            if findBar.isHidden, total == 0 { toast.show("“\(text)” was not found") }
+            if findBar.isHidden {
+                toast.show(total == 0 ? "“\(text)” was not found" : "\(number) of \(total)")
+            }
         }
     }
 
