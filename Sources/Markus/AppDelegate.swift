@@ -374,6 +374,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         panel.show(over: window)
     }
 
+    /// A web view holds the whole document in memory, so only the tabs used last keep one.
+    private static let livePages = 4
+
+    func releaseOldPages() {
+        let live = tabs.filter(\.hasPage).sorted { $0.lastUsed > $1.lastUsed }
+        for tab in live.dropFirst(Self.livePages) { tab.releasePage() }
+    }
+
     @objc func toggleOutline(_ sender: Any?) {
         currentTab?.toggleOutline()
     }

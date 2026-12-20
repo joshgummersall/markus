@@ -239,6 +239,24 @@ final class Tab: NSObject, NSWindowDelegate {
 
     // MARK: Loading
 
+    var hasPage: Bool { page != nil }
+
+    /// Drops the web view of a tab that is out of sight, to free its memory. The tab keeps its place,
+    /// and `activate()` renders it again, at the same place, when it is shown.
+    func releasePage() {
+        guard let page, !window.isKeyWindow, !window.occlusionState.contains(.visible) else { return }
+        loading?.cancel()
+        watcher = nil
+        shownData = nil
+        page.onEvent = { _ in }
+        page.webView.removeFromSuperview()
+        self.page = nil
+        showsHints = false
+        showsMatches = false
+        showsLine = false
+        keys.reset()
+    }
+
     /// Starts the web view. Restored tabs wait for this until they are first shown.
     private func activate() {
         guard page == nil, unsupportedView == nil, let place else { return }
@@ -718,6 +736,7 @@ final class Tab: NSObject, NSWindowDelegate {
         lastUsed = .now
         activate()
         if hasOldSettings { settingsChanged() }
+        app.releaseOldPages()
         app.saveSessionSoon()
     }
 

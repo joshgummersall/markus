@@ -4,6 +4,8 @@
 
 `scripts/test.sh` runs the tests. `scripts/build.sh` builds `dist/Markus.app`. The installed app has the same bundle ID, so quit it first (`osascript -e 'quit app "Markus"'`), then `open -a "$PWD/dist/Markus.app" README.md`.
 
+`scripts/paint-check.sh` types into `dist/Markus.app` to check that long search jumps, Esc and tab switches leave no blank window. Run it after `scripts/build.sh`, with no other Markus open and the machine idle. It stops if Markus is not the front app.
+
 The test web view is never on screen, so it draws no frames: code that waits on `requestAnimationFrame` must give tests a way to finish at once (see `finishGlide` in `Resources/web/page.js`).
 
 ## Performance
