@@ -1,10 +1,16 @@
 import AppKit
 import MarkusCore
 
+/// A list in the window that the keys can move through. Unlike Tab, these moves stop at the ends.
+protocol KeyList {
+    func move(by count: Int)
+    func moveToEdge(bottom: Bool)
+}
+
 /// Recent files in a bordered group, like a Bootstrap list group, in the colors of a code block.
 /// One row is active.
-final class RecentList: NSStackView {
-    /// The second value is true to open the file in a background tab, which leaves this tab empty.
+final class RecentList: NSStackView, KeyList {
+    /// The second value is true to open the file in a new tab, which leaves this tab empty.
     var onOpen: (URL, Bool) -> Void = { _, _ in }
     var colors: ThemeColors {
         didSet { applyStyle() }
@@ -36,10 +42,10 @@ final class RecentList: NSStackView {
         layer?.masksToBounds = true
         layer?.borderWidth = 1
         for (index, row) in rows.enumerated() {
-            row.onClick = { [weak self] inBackground in
+            row.onClick = { [weak self] inNewTab in
                 guard let self else { return }
                 active = index
-                onOpen(files[index], inBackground)
+                onOpen(files[index], inNewTab)
             }
             addView(row, in: .top)
             row.widthAnchor.constraint(equalTo: widthAnchor).isActive = true
@@ -52,14 +58,18 @@ final class RecentList: NSStackView {
 
     required init(coder: NSCoder) { fatalError("Not used") }
 
-    /// Handles a key. Returns false if the list does not use it.
+    func move(by count: Int) { active = min(max(active + count, 0), rows.count - 1) }
+
+    func moveToEdge(bottom: Bool) { active = bottom ? rows.count - 1 : 0 }
+
+    /// Handles a key. `Tab` reads j, k, gg and G, which take a count. Returns false if the list does not use it.
     func press(_ key: String) -> Bool {
         switch key {
-        // Tab cycles, as it does in any Mac window. The Vim and arrow keys stop at the ends.
+        // Tab cycles, as it does in any Mac window. The other keys stop at the ends.
         case "tab": active = (active + 1) % rows.count
         case "shift+tab": active = (active + rows.count - 1) % rows.count
-        case "j", "down": active = min(active + 1, rows.count - 1)
-        case "k", "up": active = max(active - 1, 0)
+        case "down": move(by: 1)
+        case "up": move(by: -1)
         case "return", "shift+return": onOpen(files[active], key == "shift+return")
         default: return false
         }

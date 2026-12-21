@@ -6,7 +6,7 @@ public enum KeyCommand: Equatable, Sendable {
     case switchTab(Int), goToTab(Int), closeTab, reopenTab
     case find, findNext(Int)
     case hints(background: Bool)
-    case showOutline, hideOutline, copyPath, help
+    case showOutline, copyPath, help
 
     /// Whether holding the key down may repeat the command.
     public var repeats: Bool {
@@ -31,25 +31,27 @@ public struct KeyReader {
     public static let help: [(keys: String, action: String)] = [
         ("j  k", "Scroll down, up"),
         ("ctrl+d  ctrl+u", "Half a page down, up"),
+        ("ctrl+f  ctrl+b", "A page down, up"),
         ("gg  G", "Top, bottom"),
         ("]]  [[", "Next, previous heading"),
         ("H  L", "Back, forward"),
-        ("f  F", "Follow a link, in a background tab (or f, then shift)"),
+        ("f  F", "Follow a link (shift for a new tab), in a background tab"),
         ("/  n  N", "Find, next match, previous match"),
-        ("esc", "Clear the search highlight"),
+        ("esc", "Clear the search highlight (ctrl+[ is also esc)"),
         ("gt  gT", "Next, previous tab"),
-        ("j  k  tab  return", "On a new tab: choose a recent file (tab wraps, j and k stop), open it (shift for a background tab)"),
+        ("j  k  tab  gg  G  return", "On a new tab: choose a recent file (tab wraps, j and k stop), first, last, open it (shift for a new tab)"),
+        ("ctrl+j  ctrl+k", "In a picker: move down, up (or ctrl+n, ctrl+p)"),
         ("3gt", "Go to tab 3"),
         ("x  X", "Close tab, reopen closed tab"),
-        ("go  gO", "Show the outline and move into it, hide the outline"),
-        ("f  tab  return", "In the outline: jump by letters, move (tab wraps, j and k stop), jump (esc to leave)"),
+        ("gO", "Show the outline and move into it (⌘B hides it)"),
+        ("f  tab  gg  G  return", "In the outline: jump by letters, move (tab wraps, j and k stop), first, last, jump (esc to leave)"),
         ("yy", "Copy the file’s path"),
         ("?", "Show this list"),
     ]
 
     /// The menu shortcuts that `?` lists. Menu.swift defines them.
     public static let menuHelp: [(keys: String, action: String)] = [
-        ("⌘O  ⇧⌘O", "Open a recent file, any file"),
+        ("⌘O  ⇧⌘O", "Open a recent file (return for this tab, shift+return for a new tab), any file"),
         ("⌘P", "Find an open file"),
         ("⌘E", "Open in your editor"),
         ("⌘W  ⇧⌘T", "Close tab, reopen closed tab"),
@@ -100,6 +102,8 @@ public struct KeyReader {
         case "k": .scroll(-times)
         case "ctrl+d": .halfPage(times)
         case "ctrl+u": .halfPage(-times)
+        case "ctrl+f": .halfPage(2 * times)
+        case "ctrl+b": .halfPage(-2 * times)
         case "gg": .top
         case "G": .bottom
         case "]]": .heading(times)
@@ -115,8 +119,7 @@ public struct KeyReader {
         case "N": .findNext(-times)
         case "f": .hints(background: false)
         case "F": .hints(background: true)
-        case "go": .showOutline
-        case "gO": .hideOutline
+        case "gO": .showOutline
         case "yy": .copyPath
         case "?": .help
         default: nil

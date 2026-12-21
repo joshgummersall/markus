@@ -354,6 +354,7 @@ const markus = (() => {
 
   // Returns "missing", "stayed" or "moved".
   function scrollToAnchor(anchor) {
+    landed = null;
     const line = /^L([1-9]\d*)$/.exec(anchor);
     const box = line && blockBox(Number(line[1]));
     if (box) {
@@ -365,7 +366,10 @@ const markus = (() => {
     for (let parent = element.parentElement; parent; parent = parent.parentElement) {
       if (parent.localName === "details") parent.open = true;
     }
-    return leap(() => element.scrollIntoView()) ? "moved" : "stayed";
+    const moved = leap(() => element.scrollIntoView());
+    if (element.dataset.anchor !== undefined) landed = { heading: element, y: window.scrollY };
+    watchSection(); // The page may be there already, and then no scroll event comes.
+    return moved ? "moved" : "stayed";
   }
 
   function scrollTo(y) {
@@ -503,7 +507,11 @@ const markus = (() => {
     return window.scrollY !== start;
   }
 
-  const scrollToEdge = (isBottom) => glideTo(isBottom ? Infinity : 0);
+  function scrollToEdge(isBottom) {
+    landed = null;
+    watchSection();
+    return glideTo(isBottom ? Infinity : 0);
+  }
 
   function scrollToHeading(count) {
     const all = [...document.querySelectorAll("[data-anchor]")].filter((h) => h.getClientRects().length);
@@ -517,9 +525,15 @@ const markus = (() => {
 
   // ---- Current section ----
 
+  // The heading that the last jump went to, and where the page stopped. It stays current until the page moves, because
+  // a heading near the end cannot reach the top of the window, and a short section leaves the next one in the top third.
+  let landed = null;
+
   // The last heading in the top third of the window or above it, whatever its level, or the last one at the bottom of the page.
   // So a section counts once about two thirds of the window shows it, not only when its heading reaches the top.
   function currentHeading() {
+    if (landed?.heading.isConnected && Math.abs(window.scrollY - landed.y) < 2) return landed.heading.dataset.anchor;
+    landed = null;
     const atBottom = maxScroll() > 0 && window.scrollY >= maxScroll() - 4; // Zoom and fractions can leave it a pixel short.
     let found = null;
     let first = null;
@@ -654,7 +668,7 @@ const markus = (() => {
   // ---- Link hints ----
 
   const HINT_KEYS = "sadfjklewcmpgh";
-  let hints = null; // { layer, background, typed, links: Map(label -> link) }
+  let hints = null; // { layer, background, hasShift, typed, links: Map(label -> link) }
 
   function hideHints() {
     hints?.layer.remove();
@@ -688,19 +702,19 @@ const markus = (() => {
       links.set(label, link);
     });
     document.body.append(layer);
-    hints = { layer, background, typed: "", links };
+    hints = { layer, background, hasShift: false, typed: "", links };
     return true;
   }
 
-  // Shift on any letter opens the link in a background tab. Returns false if no hints are on screen, so the key keeps its usual meaning.
+  // After `f`, Shift on any letter opens the link in a new tab in front. Returns false if no hints are on screen, so the key keeps its usual meaning.
   function typeHint(key) {
     if (!hints) return false;
     const typed = hints.typed + key.toLowerCase();
-    hints.background ||= key !== key.toLowerCase();
-    const { links, background, layer } = hints;
+    hints.hasShift ||= key !== key.toLowerCase();
+    const { links, background, hasShift, layer } = hints;
     if (links.has(typed)) {
       hideHints();
-      follow(links.get(typed).getAttribute("href"), background);
+      follow(links.get(typed).getAttribute("href"), background ? "backgroundTab" : hasShift ? "newTab" : "sameTab");
     } else if ([...links.keys()].some((label) => label.startsWith(typed))) {
       hints.typed = typed;
       for (const tag of layer.children) tag.hidden = !tag.textContent.startsWith(typed);
@@ -714,9 +728,10 @@ const markus = (() => {
 
   const linkAt = (event) => event.target.closest?.("a[href]")?.getAttribute("href");
 
-  function follow(href, background) {
+  // `destination` is a case of `Destination` in Link.swift.
+  function follow(href, destination) {
     if (!href.startsWith("#")) {
-      post("link", { href, background });
+      post("link", { href, destination });
       return;
     }
     let anchor = href.slice(1);
@@ -728,7 +743,7 @@ const markus = (() => {
     const href = linkAt(event);
     if (!href) return;
     event.preventDefault();
-    follow(href, event.metaKey || event.button === 1);
+    follow(href, event.metaKey || event.button === 1 ? "backgroundTab" : "sameTab");
   }
 
   document.addEventListener("click", (event) => {

@@ -1,6 +1,16 @@
 import Foundation
 import UniformTypeIdentifiers
 
+/// Where a file opens, if no tab has it yet. `page.js` uses these names too.
+public enum Destination: String, Sendable {
+    /// The current tab if it is empty, or else a new tab in front.
+    case front
+    case sameTab
+    /// A new tab in front.
+    case newTab
+    case backgroundTab
+}
+
 /// What a click on a link does. Documents are untrusted, so nothing here may run code.
 public enum LinkAction: Equatable, Sendable {
     case browse(URL)

@@ -9,7 +9,7 @@ struct Heading {
 }
 
 enum PageEvent {
-    case link(URL, background: Bool)
+    case link(URL, Destination)
     case anchor(String)
     case hover(String)
     case scroll(Double)
@@ -171,7 +171,7 @@ final class Page: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         switch type {
         case "link":
             guard let url = (body["href"] as? String).flatMap({ URL(string: $0) }) else { return }
-            onEvent(.link(url, background: body["background"] as? Bool ?? false))
+            onEvent(.link(url, (body["destination"] as? String).flatMap(Destination.init) ?? .sameTab))
         case "anchor": onEvent(.anchor(body["anchor"] as? String ?? ""))
         case "hover": onEvent(.hover(body["href"] as? String ?? ""))
         case "scroll": onEvent(.scroll(body["y"] as? Double ?? 0))

@@ -186,9 +186,9 @@ final class Tab: NSObject, NSWindowDelegate {
         let list = RecentList(
             files: Finder.top(NSDocumentController.shared.recentDocumentURLs, limit: 8), colors: colors)
         list.zoom = app.settings.config.zoom
-        list.onOpen = { [weak self] url, inBackground in
+        list.onOpen = { [weak self] url, inNewTab in
             guard let self else { return }
-            app.open(url, background: inBackground, from: self, inNewTab: inBackground)
+            app.open(url, in: inNewTab ? .newTab : .sameTab, from: self)
         }
         recentList = list
         let column = NSStackView(views: list.isEmpty ? [label] : [label, list])
@@ -276,13 +276,13 @@ final class Tab: NSObject, NSWindowDelegate {
         startDocument()
     }
 
-    /// Shows the first document in an empty tab.
+    /// Shows a document as if the tab were new, with no history.
     func fill(with place: Place, anchor: String?) {
-        self.place = place
+        backward = []
+        forward = []
         self.anchor = anchor
         welcomeView?.removeFromSuperview()
-        showTitle()
-        activate()
+        show(place)
     }
 
     private func startDocument() {
@@ -413,8 +413,8 @@ final class Tab: NSObject, NSWindowDelegate {
 
     private func handle(_ event: PageEvent) {
         switch event {
-        case .link(let url, let background):
-            follow(url, background: background)
+        case .link(let url, let destination):
+            follow(url, in: destination)
         case .anchor(let anchor):
             jump(to: anchor)
         case .hover(let href):
@@ -438,15 +438,15 @@ final class Tab: NSObject, NSWindowDelegate {
         }
     }
 
-    private func follow(_ url: URL, background: Bool) {
+    private func follow(_ url: URL, in destination: Destination) {
         switch LinkAction(url) {
         case .browse(let url): NSWorkspace.shared.open(url)
         case .openDefaultApp(let file): openInDefaultApp(file)
         case .openDocument(let file, let anchor):
-            if background {
-                app.open(file, anchor: anchor, background: true, from: self)
-            } else {
+            if destination == .sameTab {
                 visit(file, anchor: anchor)
+            } else {
+                app.open(file, anchor: anchor, in: destination, from: self)
             }
         case .reveal(let file): NSWorkspace.shared.activateFileViewerSelecting([file])
         case .missing(let name): toast.show("File not found: \(name)")
@@ -528,7 +528,13 @@ final class Tab: NSObject, NSWindowDelegate {
         } else {
             destination.isHidden = true
             showTitle()
-            startDocument()
+            if page != nil, Renderer.isMarkdown(next.url) {
+                startDocument()
+            } else {
+                // The tab was empty, or one of the two files is not Markdown and shows a notice in place of a page.
+                removeContent()
+                activate()
+            }
         }
         app.saveSessionSoon()
     }
@@ -590,7 +596,10 @@ final class Tab: NSObject, NSWindowDelegate {
             }
             return true
         }
-        if let outline, outline.isFocused, outline.press(key) { return true }
+        if let outline, outline.isFocused, outline.press(key) {
+            keys.reset()
+            return true
+        }
         if key == "escape" {
             keys.reset()
             if stack.views.contains(where: { $0 is FindBar && !$0.isHidden }) {
@@ -605,7 +614,10 @@ final class Tab: NSObject, NSWindowDelegate {
             }
             return true
         }
-        if place == nil, let list = recentList, !list.isEmpty, list.press(key) { return true }
+        if place == nil, let list = recentList, !list.isEmpty, list.press(key) {
+            keys.reset()
+            return true
+        }
         switch keys.press(key) {
         case .unused: return false
         case .waiting: return true
@@ -617,10 +629,11 @@ final class Tab: NSObject, NSWindowDelegate {
 
     private func run(_ command: KeyCommand) {
         switch command {
-        case .scroll(let lines): Task { await page?.scroll(lines: lines) }
+        case .scroll(let lines):
+            if let keyList { keyList.move(by: lines) } else { Task { await page?.scroll(lines: lines) } }
         case .halfPage(let count): Task { await page?.scroll(halfPages: count) }
-        case .top: Task { await page?.scrollToEdge(bottom: false) }
-        case .bottom: Task { await page?.scrollToEdge(bottom: true) }
+        case .top: goToEdge(bottom: false)
+        case .bottom: goToEdge(bottom: true)
         case .heading(let count): Task { await page?.scroll(headings: count) }
         case .history(let count):
             for _ in 0..<min(abs(count), backward.count + forward.count) { count < 0 ? goBack() : goForward() }
@@ -638,11 +651,26 @@ final class Tab: NSObject, NSWindowDelegate {
         case .copyPath: copyPath()
         case .help: app.showKeys(nil)
         case .showOutline: showOutline()
-        case .hideOutline: hideOutline()
         case .closeTab: window.performClose(nil)
         case .reopenTab: app.reopenClosedTab(nil)
         case .switchTab(let count): app.switchTab(by: count)
         case .goToTab(let number): app.goToTab(number)
+        }
+    }
+
+    /// The list that has the keys, if any: the outline, or the recent files on the home page.
+    private var keyList: (any KeyList)? {
+        if let outline, outline.isFocused { return outline }
+        if place == nil, let recentList, !recentList.isEmpty { return recentList }
+        return nil
+    }
+
+    /// Goes to the top or bottom of the list that has the keys, or else of the document.
+    private func goToEdge(bottom: Bool) {
+        if let keyList {
+            keyList.moveToEdge(bottom: bottom)
+        } else {
+            Task { await page?.scrollToEdge(bottom: bottom) }
         }
     }
 
@@ -656,10 +684,6 @@ final class Tab: NSObject, NSWindowDelegate {
             return
         }
         if outline != nil, !outlineItem.isCollapsed { focusOutline() } else { toggleOutline() } // Showing it also gives it the keys.
-    }
-
-    private func hideOutline() {
-        if outline != nil, !outlineItem.isCollapsed { toggleOutline() }
     }
 
     /// Shows or hides the outline in this tab only. Showing it also gives it the keys.
@@ -705,17 +729,29 @@ final class Tab: NSObject, NSWindowDelegate {
 
     /// Empties the tab and shows the home page.
     func showHome() {
-        loading?.cancel()
-        watcher = nil
-        shownData = nil
-        page?.webView.removeFromSuperview()
-        page = nil
-        unsupportedView?.removeFromSuperview()
-        unsupportedView = nil
+        removeContent()
         backward = []
         forward = []
         place = nil
         anchor = nil
+        destination.isHidden = true
+        showTitle()
+        refreshBanner()
+        let view = welcome()
+        welcomeView = view
+        showInStack(view)
+    }
+
+    /// Removes the page, or the notice for a file that is not Markdown.
+    private func removeContent() {
+        loading?.cancel()
+        watcher = nil
+        shownData = nil
+        page?.onEvent = { _ in }
+        page?.webView.removeFromSuperview()
+        page = nil
+        unsupportedView?.removeFromSuperview()
+        unsupportedView = nil
         headings = []
         section = nil
         fileProblem = nil
@@ -724,12 +760,6 @@ final class Tab: NSObject, NSWindowDelegate {
         showsMatches = false
         showsLine = false
         keys.reset()
-        destination.isHidden = true
-        showTitle()
-        refreshBanner()
-        let view = welcome()
-        welcomeView = view
-        showInStack(view)
     }
 
     func windowDidBecomeKey(_ notification: Notification) {

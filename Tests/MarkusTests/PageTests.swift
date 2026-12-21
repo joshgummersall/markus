@@ -253,6 +253,33 @@ final class PageHarness: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
         #expect(try await section() == "four")
     }
 
+    @Test func marksTheHeadingThatAJumpWentTo() async throws {
+        let page = try await PageHarness()
+        let filler = String(repeating: "x\n\n", count: 60)
+        try await page.render("# One\n\n\(filler)## Short\n\nx\n\n## Next\n\n\(filler)## Develop\n\nx\n\n## License\n\nend\n")
+        func section() async throws -> String? { try await page.run("return markus.currentHeading()") as? String }
+        // Neither of the last two headings can reach the top of the window.
+        try await page.run("markus.scrollToAnchor('develop')")
+        #expect(try await section() == "develop")
+        try await page.run("markus.scrollToAnchor('license')")
+        #expect(try await section() == "license")
+        // This jump does not move the page.
+        #expect(try await page.run("return markus.scrollToAnchor('develop')") as? String == "stayed")
+        #expect(try await section() == "develop")
+        // The next heading is also in the top third.
+        try await page.run("markus.scrollToAnchor('short')")
+        #expect(try await section() == "short")
+        // Moving away forgets the jump, so coming back marks the usual heading.
+        try await page.run("markus.scrollToAnchor('develop')")
+        try await page.run("window.scrollBy(0, -20)")
+        _ = try await section()
+        try await page.run("window.scrollBy(0, 20)")
+        #expect(try await section() == "license")
+        try await page.run("markus.scrollToAnchor('develop'); markus.scrollToEdge(true)")
+        try await page.settle()
+        #expect(try await section() == "license")
+    }
+
     @Test func jumpsWhenSmoothIsOff() async throws {
         let page = try await PageHarness()
         try await page.render(String(repeating: "x\n\n", count: 200))
@@ -272,23 +299,28 @@ final class PageHarness: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
         #expect(labels.count == 20)
         #expect(Set(labels).count == 20)
         for key in labels[17] { try await page.run("return markus.typeHint(key)", ["key": String(key)]) }
-        #expect(page.messages.contains { $0["href"] as? String == "https://e.com/17" && $0["background"] as? Bool == true })
+        #expect(page.messages.contains { $0["href"] as? String == "https://e.com/17" && $0["destination"] as? String == "backgroundTab" })
         #expect(try await page.run("return document.querySelectorAll('.markus-hint').length") as? Int == 0)
 
-        // Without Shift the link opens here; with Shift on any letter it opens in a background tab.
+        // Without Shift the link opens here; with Shift on any letter it opens in a new tab in front.
         try await page.run("markus.showHints(false)")
         try await page.run("return markus.typeHint(key)", ["key": labels[5].prefix(1).uppercased()])
         try await page.run("return markus.typeHint(key)", ["key": String(labels[5].suffix(1))])
-        #expect(page.messages.contains { $0["href"] as? String == "https://e.com/5" && $0["background"] as? Bool == true })
+        #expect(page.messages.contains { $0["href"] as? String == "https://e.com/5" && $0["destination"] as? String == "newTab" })
         for (index, shift) in [(3, false), (4, true)] {
             try await page.run("markus.showHints(false)")
             for key in labels[index] {
                 try await page.run("return markus.typeHint(key)", ["key": shift ? key.uppercased() : String(key)])
             }
             #expect(page.messages.contains {
-                $0["href"] as? String == "https://e.com/\(index)" && $0["background"] as? Bool == shift
+                $0["href"] as? String == "https://e.com/\(index)" && $0["destination"] as? String == (shift ? "newTab" : "sameTab")
             })
         }
+
+        // After `F`, Shift changes nothing.
+        try await page.run("markus.showHints(true)")
+        for key in labels[6] { try await page.run("return markus.typeHint(key)", ["key": key.uppercased()]) }
+        #expect(page.messages.contains { $0["href"] as? String == "https://e.com/6" && $0["destination"] as? String == "backgroundTab" })
     }
 
     @Test func findsTextAndClearsTheHighlight() async throws {

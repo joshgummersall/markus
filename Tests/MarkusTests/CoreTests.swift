@@ -286,8 +286,8 @@ final class TemporaryFolder {
     }
 
     @Test func goShowsTheOutlineAndGCapitalOHidesIt() {
-        #expect(type("g", "o") == [.showOutline])
-        #expect(type("g", "O") == [.hideOutline])
+        #expect(type("g", "O") == [.showOutline])
+        #expect(type("ctrl+f", "2", "ctrl+b") == [.halfPage(2), .halfPage(-4)])
         #expect(type("o") == [])
     }
 

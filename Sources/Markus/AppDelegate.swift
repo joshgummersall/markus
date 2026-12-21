@@ -104,11 +104,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         }
     }
 
+    /// `.sameTab` starts a new history in the current tab.
     @discardableResult
     func open(
-        _ url: URL, anchor: String? = nil, scroll: Double = 0, background: Bool = false, from source: Tab? = nil,
-        inNewTab: Bool = false
+        _ url: URL, anchor: String? = nil, scroll: Double = 0, in destination: Destination = .front,
+        from source: Tab? = nil
     ) -> Tab {
+        let background = destination == .backgroundTab
         let target = url.resolvingSymlinksInPath()
         if let tab = tabs.first(where: { $0.place?.url.resolvingSymlinksInPath() == target }) {
             if let anchor { tab.jump(to: anchor) }
@@ -118,7 +120,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         let place = Place(url: url.standardizedFileURL, scroll: scroll)
         let neighbor = source ?? currentTab
         NSDocumentController.shared.noteNewRecentDocumentURL(url)
-        if let neighbor, neighbor.place == nil, !inNewTab {
+        if let neighbor, destination == .sameTab || (destination == .front && neighbor.place == nil) {
             neighbor.fill(with: place, anchor: anchor)
             select(neighbor)
             return neighbor
@@ -248,8 +250,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             + recent.filter { $0.resolvingSymlinksInPath() == current }
         guard !files.isEmpty, currentTab != nil else { return openDocument(sender) }
         let browse = { [weak self] in self?.openDocument(nil) ?? () }
-        show(FinderPanel(title: "Open recent file", choices: files.map(Finder.Choice.init(file:)), onBrowse: browse) { [weak self] index in
-            self?.open(files[index])
+        show(FinderPanel(title: "Open recent file", choices: files.map(Finder.Choice.init(file:)), onBrowse: browse) { [weak self] index, hasShift in
+            self?.open(files[index], in: hasShift ? .newTab : .sameTab)
         })
     }
 
@@ -257,7 +259,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         let panel = NSOpenPanel()
         panel.allowsMultipleSelection = true
         panel.allowedContentTypes = Self.markdownTypes
-        if panel.runModal() == .OK { open(panel.urls) }
+        if panel.runModal() == .OK { openChosen(panel.urls) }
+    }
+
+    /// Files chosen in the app open in this tab, or in a new tab with Shift. Any others get new tabs.
+    /// Files from outside, such as Finder, go through `open(_:)`, which does not replace a document.
+    private func openChosen(_ urls: [URL]) {
+        let hasShift = NSEvent.modifierFlags.contains(.shift)
+        for (index, url) in urls.enumerated() { open(url, in: index == 0 && !hasShift ? .sameTab : .newTab) }
     }
 
     @objc func newTab(_ sender: Any?) { show(Tab(app: self, place: nil), beside: currentTab) }
@@ -265,7 +274,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     @objc func newWindow(_ sender: Any?) { show(Tab(app: self, place: nil)) }
 
     @objc func openRecent(_ sender: NSMenuItem) {
-        if let url = sender.representedObject as? URL { open(url) }
+        if let url = sender.representedObject as? URL { openChosen([url]) }
     }
 
     @objc func reopenClosedTab(_ sender: Any?) {
@@ -338,9 +347,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     /// Reads Vim-style keys before the page does, unless the user is typing in a text field.
     private func watchKeys() {
         NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            let event = Self.escape(from: event) ?? event
             guard let tab = self?.tabs.first(where: { $0.window === event.window }),
                   !(tab.window.firstResponder is NSText),
-                  event.modifierFlags.isDisjoint(with: [.command, .option]),
+                  event.modifierFlags.isDisjoint(with: [.command, .option]), !Self.isSystemKey(event),
                   var key = event.charactersIgnoringModifiers, !key.isEmpty
             else { return event }
             if event.modifierFlags.contains(.control) { key = "ctrl+" + key.lowercased() }
@@ -356,6 +366,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         }
     }
 
+    /// macOS has shortcuts with Fn (Globe), such as Fn-Control-F to fill the screen. The arrows and Enter
+    /// always say that Fn is down, so without Control it counts only with a letter.
+    private static func isSystemKey(_ event: NSEvent) -> Bool {
+        guard event.modifierFlags.contains(.function) else { return false }
+        return event.modifierFlags.contains(.control) || event.charactersIgnoringModifiers?.first?.isLetter == true
+    }
+
+    /// Control-[ is Escape in Vim. As a real Escape it also works in text fields and pickers.
+    private static func escape(from event: NSEvent) -> NSEvent? {
+        guard event.modifierFlags.intersection([.command, .control, .option, .shift, .function]) == .control,
+              event.charactersIgnoringModifiers == "["
+        else { return nil }
+        return NSEvent.keyEvent(
+            with: .keyDown, location: event.locationInWindow, modifierFlags: [], timestamp: event.timestamp,
+            windowNumber: event.windowNumber, context: nil, characters: "\u{1b}", charactersIgnoringModifiers: "\u{1b}",
+            isARepeat: event.isARepeat, keyCode: 53)
+    }
+
     /// Lists the open files of every window, the last used first. The current file comes last,
     /// so Return goes back to the previous file.
     @objc func showOpenFiles(_ sender: Any?) {
@@ -363,7 +391,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         let others = tabs.filter { $0 !== current }.sorted { $0.lastUsed > $1.lastUsed }
         let choices = (others + [current]).compactMap { tab in tab.place.map { (tab: tab, url: $0.url) } }
         guard !choices.isEmpty else { return }
-        show(FinderPanel(title: "Go to open file", choices: choices.map { Finder.Choice(file: $0.url) }) { [weak self] index in self?.select(choices[index].tab) })
+        show(FinderPanel(title: "Go to open file", choices: choices.map { Finder.Choice(file: $0.url) }) { [weak self] index, _ in self?.select(choices[index].tab) })
     }
 
     @objc func showKeys(_ sender: Any?) { show(HelpPanel()) }
@@ -406,7 +434,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         let picker = FinderPanel(
             title: "Choose theme", choices: names.map { Finder.Choice(name: Theme.title($0)) },
             selected: names.firstIndex(of: original) ?? 0
-        ) { use(names[$0]) }
+        ) { index, _ in use(names[index]) }
         picker.onPreview = { use(names[$0]) }
         picker.onCancel = { use(original) }
         show(picker)

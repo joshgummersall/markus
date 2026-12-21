@@ -9,7 +9,7 @@ final class FinderPanel: FloatingPanel, NSSearchFieldDelegate, NSTableViewDataSo
     var onCancel: () -> Void = {}
 
     private let choices: [Finder.Choice]
-    private let onChoose: (Int) -> Void
+    private let onChoose: (Int, Bool) -> Void
     private let onBrowse: (() -> Void)?
     private var matches: [Int]
     private var isDone = false
@@ -18,10 +18,10 @@ final class FinderPanel: FloatingPanel, NSSearchFieldDelegate, NSTableViewDataSo
 
     private static let visibleRows = 8
 
-    /// `onChoose` gets the index of the choice. With `onBrowse`, the panel has a Browse button.
+    /// `onChoose` gets the index of the choice, and true if Shift was down. With `onBrowse`, the panel has a Browse button.
     init(
         title: String, choices: [Finder.Choice], selected: Int = 0, onBrowse: (() -> Void)? = nil,
-        onChoose: @escaping (Int) -> Void
+        onChoose: @escaping (Int, Bool) -> Void
     ) {
         self.choices = choices
         self.onChoose = onChoose
@@ -104,10 +104,12 @@ final class FinderPanel: FloatingPanel, NSSearchFieldDelegate, NSTableViewDataSo
         table.scrollRowToVisible(row)
     }
 
-    /// Moves the selection and wraps around.
-    private func step(_ count: Int) {
+    /// Moves the selection. At the ends it wraps around or stops.
+    private func step(_ count: Int, wraps: Bool = true) {
         guard !matches.isEmpty else { return }
-        select((table.selectedRow + count + matches.count) % matches.count)
+        let row = table.selectedRow + count
+        guard wraps || matches.indices.contains(row) else { return }
+        select((row + matches.count) % matches.count)
         preview()
     }
 
@@ -124,12 +126,28 @@ final class FinderPanel: FloatingPanel, NSSearchFieldDelegate, NSTableViewDataSo
 
     private func choose(_ row: Int) {
         guard matches.indices.contains(row) else { return }
+        let hasShift = NSApp.currentEvent?.modifierFlags.contains(.shift) ?? false
         isDone = true
         close()
-        onChoose(matches[row])
+        onChoose(matches[row], hasShift)
     }
 
     // MARK: Search field
+
+    /// Control-J and Control-K move the selection and stop at the ends, as j and k do in the page lists. The field would use Control-K to delete text.
+    override func sendEvent(_ event: NSEvent) {
+        let modifiers = event.modifierFlags.intersection([.command, .control, .option, .shift, .function])
+        // While an input method composes text, these keys belong to it.
+        let isComposing = (field.currentEditor() as? NSTextView)?.hasMarkedText() ?? false
+        if event.type == .keyDown, modifiers == .control, !isComposing {
+            switch event.charactersIgnoringModifiers {
+            case "j": return step(1, wraps: false)
+            case "k": return step(-1, wraps: false)
+            default: break
+            }
+        }
+        super.sendEvent(event)
+    }
 
     func controlTextDidChange(_ notification: Notification) {
         matches = Finder.search(field.stringValue, in: choices)

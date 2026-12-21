@@ -29,6 +29,8 @@ brew install --cask font-ia-writer-quattro font-ia-writer-mono
 
 Open files from Finder, by dropping them on the window, with ⌘O (recent files) or ⇧⌘O (any file), or with `markus notes.md`. `markus notes.md:42` opens a file at the block that holds line 42, and `markus README.md#install` opens it at a heading. Markus opens Markdown files only.
 
+A file you choose in Markus opens in the current tab, or in a new tab with Shift. A file from outside, such as from Finder or `markus`, opens in a new tab.
+
 | Action | Keys |
 |---|---|
 | Back, forward | ⌘[ and ⌘], or the mouse's back and forward buttons |
@@ -37,8 +39,8 @@ Open files from Finder, by dropping them on the window, with ⌘O (recent files)
 | New tab, new window | ⌘T, ⌘N (or drag a tab out) |
 | Previous tab, next tab | ⇧⌘[ and ⇧⌘] |
 | Go to a tab | ⌘1 to ⌘9 |
-| Find a recent file by name or folder | ⌘O |
-| Browse for a file | ⇧⌘O |
+| Find a recent file by name or folder | ⌘O, then Return for the same tab or ⇧Return for a new tab |
+| Browse for a file | ⇧⌘O, then hold Shift as you open it for a new tab |
 | Find an open file by name or folder | ⌘P |
 | Find, next, previous | ⌘F, ⌘G, ⇧⌘G |
 | Show the outline and move into it, or hide it | ⌘B |
@@ -50,15 +52,16 @@ Vim-style keys also work. Press `?`, or choose Help > Keyboard Shortcuts, to see
 
 | Keys | Action |
 |---|---|
-| `j` `k`, `ctrl+d` `ctrl+u` | Scroll a step, half a page |
+| `j` `k`, `ctrl+d` `ctrl+u`, `ctrl+f` `ctrl+b` | Scroll a step, half a page, a page |
 | `gg` `G`, `]]` `[[` | Top and bottom, next and previous heading |
 | `H` `L` | Back, forward |
-| `f` `F` | Follow a link by typing its label, in a background tab. After `f`, Shift with the label also opens a background tab |
-| `/` `n` `N`, `esc` | Find (smart case), next, previous, clear the highlight |
+| `f` `F` | Follow a link by typing its label, in a background tab. After `f`, Shift with the label opens a new tab and goes to it |
+| `/` `n` `N`, `esc` | Find (smart case), next, previous, clear the highlight. `ctrl+[` is also `esc` |
 | `gt` `gT`, and `3gt` | Next and previous tab, go to tab 3 |
 | `x` `X` | Close the tab, reopen a closed tab |
-| `go` `gO`, `yy` | Show the outline and move into it, hide the outline, copy the file's path |
-| In the outline: `f`, `tab` `shift+tab`, `return`, `esc` | Jump to a heading by typing its label, move between headings, jump to the heading, leave |
+| `gO`, `yy` | Show the outline and move into it, copy the file's path |
+| `ctrl+j` `ctrl+k`, or `ctrl+n` `ctrl+p` | Move down and up in a picker (⌘O, ⌘P, ⇧⌘C) |
+| In the outline: `f`, `tab` `shift+tab`, `gg` `G`, `return`, `esc` | Jump to a heading by typing its label, move between headings, first and last heading, jump to the heading, leave |
 
 Links to Markdown files open in the same tab. Web links open in your browser. Other documents open in their default app. Folders, apps and other files that could run are only shown in Finder.
 

@@ -3,7 +3,7 @@ import MarkusCore
 
 /// The list of headings beside the document.
 /// With keyboard focus, the active heading is marked, and the keys in `press` work, as on the home list.
-final class OutlineController: NSViewController, NSTableViewDataSource, NSTableViewDelegate {
+final class OutlineController: NSViewController, KeyList, NSTableViewDataSource, NSTableViewDelegate {
     var onSelect: (Heading) -> Void = { _ in }
     /// The keys have no more use here: Escape, or a jump.
     var onLeave: () -> Void = {}
@@ -178,7 +178,16 @@ final class OutlineController: NSViewController, NSTableViewDataSource, NSTableV
         show(active: visible[row])
     }
 
-    /// Handles a key while the outline has focus. Returns false if the outline does not use it.
+    func move(by count: Int) {
+        move(to: min(max(max(table.selectedRow, 0) + count, 0), visible.count - 1))
+    }
+
+    /// Moves to the first or last heading of the document, even if its section is closed.
+    func moveToEdge(bottom: Bool) {
+        if !headings.isEmpty { show(active: bottom ? headings.count - 1 : 0) }
+    }
+
+    /// Handles a key while the outline has focus. `Tab` reads j, k, gg and G, which take a count. Returns false if the outline does not use it.
     func press(_ key: String) -> Bool {
         if hints != nil {
             typeHint(key)
@@ -192,8 +201,8 @@ final class OutlineController: NSViewController, NSTableViewDataSource, NSTableV
         // Tab cycles and the other keys stop at the ends, as in the home list.
         case "tab": move(to: last < 0 ? 0 : (row + 1) % visible.count)
         case "shift+tab": move(to: last < 0 ? 0 : (row + last) % visible.count)
-        case "j", "down": move(to: min(row + 1, last))
-        case "k", "up": move(to: max(row - 1, 0))
+        case "down": move(by: 1)
+        case "up": move(by: -1)
         case "return", "shift+return": jump(to: row)
         default: return false
         }
