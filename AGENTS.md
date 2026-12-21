@@ -8,6 +8,15 @@
 
 The test web view is never on screen, so it draws no frames: code that waits on `requestAnimationFrame` must give tests a way to finish at once (see `finishGlide` in `Resources/web/page.js`).
 
+## Keep commands fast
+
+Run every check you normally would, just as often. Save time in how you run them:
+
+- Run independent slow commands at the same time, in one tool call. `scripts/test.sh` (about 15 seconds) already runs its suites in parallel.
+- Do not run `scripts/test.sh` and `scripts/build.sh` at the same time: both use `.build`, and SwiftPM locks it.
+- Run `scripts/paint-check.sh` and `scripts/benchmark.sh` alone. Other work on the machine spoils their results.
+- Make a new check or measuring script finish in about a minute, unless a reliable answer needs longer.
+
 ## Performance
 
 `scripts/benchmark.sh` measures these targets. It opens a window for about 10 seconds per run.
