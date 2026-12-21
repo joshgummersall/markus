@@ -34,7 +34,8 @@ A file you choose in Markus opens in the current tab, or in a new tab with Shift
 | Action | Keys |
 |---|---|
 | Back, forward | ⌘[ and ⌘], or the mouse's back and forward buttons |
-| Open a link in a background tab | ⌘-click or middle-click |
+| Open a link or a recent file in a new tab | ⌘-click |
+| Open a link in a background tab | Middle-click |
 | Reopen a closed tab | ⇧⌘T |
 | New tab, new window | ⌘T, ⌘N (or drag a tab out) |
 | Previous tab, next tab | ⇧⌘[ and ⇧⌘] |

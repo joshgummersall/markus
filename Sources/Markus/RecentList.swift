@@ -147,6 +147,6 @@ final class RecentList: NSStackView, KeyList {
             bar.isHidden = !isActive
         }
 
-        override func mouseDown(with event: NSEvent) { onClick(event.modifierFlags.contains(.shift)) }
+        override func mouseDown(with event: NSEvent) { onClick(!event.modifierFlags.isDisjoint(with: [.shift, .command])) }
     }
 }

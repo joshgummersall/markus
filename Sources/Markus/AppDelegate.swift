@@ -250,8 +250,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             + recent.filter { $0.resolvingSymlinksInPath() == current }
         guard !files.isEmpty, currentTab != nil else { return openDocument(sender) }
         let browse = { [weak self] in self?.openDocument(nil) ?? () }
-        show(FinderPanel(title: "Open recent file", choices: files.map(Finder.Choice.init(file:)), onBrowse: browse) { [weak self] index, hasShift in
-            self?.open(files[index], in: hasShift ? .newTab : .sameTab)
+        show(FinderPanel(title: "Open recent file", choices: files.map(Finder.Choice.init(file:)), onBrowse: browse) { [weak self] index, inNewTab in
+            self?.open(files[index], in: inNewTab ? .newTab : .sameTab)
         })
     }
 

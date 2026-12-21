@@ -743,7 +743,7 @@ const markus = (() => {
     const href = linkAt(event);
     if (!href) return;
     event.preventDefault();
-    follow(href, event.metaKey || event.button === 1 ? "backgroundTab" : "sameTab");
+    follow(href, event.button === 1 ? "backgroundTab" : event.metaKey ? "newTab" : "sameTab");
   }
 
   document.addEventListener("click", (event) => {

@@ -323,6 +323,16 @@ final class PageHarness: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
         #expect(page.messages.contains { $0["href"] as? String == "https://e.com/6" && $0["destination"] as? String == "backgroundTab" })
     }
 
+    @Test(arguments: [("click", false, 0, "sameTab"), ("click", true, 0, "newTab"), ("auxclick", false, 1, "backgroundTab")])
+    func choosesTheTabForAClick(type: String, command: Bool, button: Int, destination: String) async throws {
+        let page = try await PageHarness()
+        try await page.render("[a](https://e.com/a)")
+        try await page.run(
+            "document.querySelector('a').dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, metaKey: command, button }))",
+            ["type": type, "command": command, "button": button])
+        #expect(page.messages.contains { $0["href"] as? String == "https://e.com/a" && $0["destination"] as? String == destination })
+    }
+
     @Test func findsTextAndClearsTheHighlight() async throws {
         let page = try await PageHarness()
         try await page.render("One **tw**o\n\nTWO\n\ntw\n\no\n\n```swift\nlet two = 2\n```\n\n" + String(repeating: "x\n\n", count: 200) + "last two")

@@ -18,7 +18,7 @@ final class FinderPanel: FloatingPanel, NSSearchFieldDelegate, NSTableViewDataSo
 
     private static let visibleRows = 8
 
-    /// `onChoose` gets the index of the choice, and true if Shift was down. With `onBrowse`, the panel has a Browse button.
+    /// `onChoose` gets the index of the choice, and true if Shift or Command was down, to open it in a new tab. With `onBrowse`, the panel has a Browse button.
     init(
         title: String, choices: [Finder.Choice], selected: Int = 0, onBrowse: (() -> Void)? = nil,
         onChoose: @escaping (Int, Bool) -> Void
@@ -126,10 +126,10 @@ final class FinderPanel: FloatingPanel, NSSearchFieldDelegate, NSTableViewDataSo
 
     private func choose(_ row: Int) {
         guard matches.indices.contains(row) else { return }
-        let hasShift = NSApp.currentEvent?.modifierFlags.contains(.shift) ?? false
+        let inNewTab = !(NSApp.currentEvent?.modifierFlags ?? []).isDisjoint(with: [.shift, .command])
         isDone = true
         close()
-        onChoose(matches[row], hasShift)
+        onChoose(matches[row], inNewTab)
     }
 
     // MARK: Search field

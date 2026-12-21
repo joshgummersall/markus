@@ -59,7 +59,7 @@ public struct KeyReader {
         ("⇧⌘[  ⇧⌘]", "Previous tab, next tab"),
         ("⌘1 … ⌘8  ⌘9", "Go to a tab, the last tab"),
         ("⌘[  ⌘]", "Back, forward"),
-        ("⌘-click", "Open a link in a background tab"),
+        ("⌘-click", "Open a link or a recent file in a new tab (middle-click a link for a background tab)"),
         ("⌘F  ⌘G  ⇧⌘G", "Find, next match, previous match"),
         ("⌘B", "Show the outline and move into it, or hide it"),
         ("⌘+  ⌘-  ⌘0", "Zoom in, zoom out, actual size"),
