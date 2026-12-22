@@ -285,6 +285,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         if let url = currentTab?.place?.url { edit(url) }
     }
 
+    @objc func saveCopy(_ sender: Any?) { currentTab?.saveCopy() }
+    @objc func copyPath(_ sender: Any?) { currentTab?.copyPath() }
+
+    @objc func showInFinder(_ sender: Any?) {
+        if let url = currentTab?.place?.url { NSWorkspace.shared.activateFileViewerSelecting([url]) }
+    }
+
     @objc func openSettings(_ sender: Any?) {
         do {
             if !FileManager.default.fileExists(atPath: Paths.settings.path) {
@@ -490,7 +497,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         switch item.action {
         case #selector(reopenClosedTab):
             return !closedTabs.isEmpty
-        case #selector(openInEditor), #selector(showFind), #selector(findNext), #selector(findPrevious):
+        case #selector(saveCopy), #selector(openInEditor), #selector(showInFinder), #selector(copyPath),
+             #selector(showFind), #selector(findNext), #selector(findPrevious):
             return currentTab?.place != nil
         case #selector(showOpenFiles):
             return tabs.contains { $0.place != nil }

@@ -6,7 +6,7 @@ public enum KeyCommand: Equatable, Sendable {
     case switchTab(Int), goToTab(Int), closeTab, reopenTab
     case find, findNext(Int)
     case hints(background: Bool)
-    case showOutline, copyPath, help
+    case showOutline, showPath, copyPath, help
 
     /// Whether holding the key down may repeat the command.
     public var repeats: Bool {
@@ -45,7 +45,7 @@ public struct KeyReader {
         ("x  X", "Close tab, reopen closed tab"),
         ("gO", "Show the outline and move into it (⌘B hides it)"),
         ("f  tab  gg  G  return", "In the outline: jump by letters, move (tab wraps, j and k stop), first, last, jump (esc to leave)"),
-        ("yy", "Copy the file’s path"),
+        ("ctrl+g  yy", "Show, copy the file’s full path"),
         ("?", "Show this list"),
     ]
 
@@ -53,6 +53,7 @@ public struct KeyReader {
     public static let menuHelp: [(keys: String, action: String)] = [
         ("⌘O  ⇧⌘O", "Open a recent file (return for this tab, shift+return for a new tab), any file"),
         ("⌘P", "Find an open file"),
+        ("⌘S", "Save a copy of the file somewhere else"),
         ("⌘E", "Open in your editor"),
         ("⌘W  ⇧⌘T", "Close tab, reopen closed tab"),
         ("⌘T  ⌘N", "New tab, new window"),
@@ -120,6 +121,7 @@ public struct KeyReader {
         case "f": .hints(background: false)
         case "F": .hints(background: true)
         case "gO": .showOutline
+        case "ctrl+g": .showPath
         case "yy": .copyPath
         case "?": .help
         default: nil

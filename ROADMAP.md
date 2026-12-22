@@ -11,7 +11,6 @@ Deferred from the first version, in no fixed order.
 ## App
 - **Folder sidebar.** Open a folder and browse its files.
 - **Print and PDF export.** Needs print styles and good page breaks.
-- **Editing.** Markus is read-only for now. Editing would add unsaved changes, undo and save conflicts.
 
 ## Integration
 - **Rex block.** Show a document inside Rex as a block, once Rex has an API for it. `MarkusCore` and `Page` do not depend on Markus's windows or tabs, so they are the parts to reuse.

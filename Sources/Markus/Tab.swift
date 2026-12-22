@@ -568,7 +568,28 @@ final class Tab: NSObject, NSWindowDelegate {
         Task { await page?.clearFind() }
     }
 
-    private func copyPath() {
+    /// Saves the file as it is on disk under another name. The tab stays on the original.
+    func saveCopy() {
+        guard let source = place?.url else { return }
+        let panel = NSSavePanel()
+        panel.title = "Save a Copy"
+        panel.nameFieldStringValue = source.lastPathComponent
+        panel.isExtensionHidden = false
+        guard panel.runModal() == .OK, let copy = panel.url else { return }
+        do {
+            // Through the contents, so that a symbolic link becomes a real file.
+            try Data(contentsOf: source).write(to: copy, options: .atomic)
+            toast.show("Saved a copy to \((copy.path as NSString).abbreviatingWithTildeInPath)")
+        } catch {
+            NSAlert(error: error).runModal()
+        }
+    }
+
+    private func showPath() {
+        if let path = place?.url.path { toast.show(path) }
+    }
+
+    func copyPath() {
         guard let path = place?.url.path else { return }
         copy(path)
         toast.show("Copied \(path)")
@@ -648,6 +669,7 @@ final class Tab: NSObject, NSWindowDelegate {
                     toast.show("No links on screen")
                 }
             }
+        case .showPath: showPath()
         case .copyPath: copyPath()
         case .help: app.showKeys(nil)
         case .showOutline: showOutline()

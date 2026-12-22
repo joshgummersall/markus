@@ -291,6 +291,11 @@ final class TemporaryFolder {
         #expect(type("o") == [])
     }
 
+    @Test func showsAndCopiesThePath() {
+        #expect(type("ctrl+g", "y", "y") == [.showPath, .copyPath])
+        #expect(!KeyCommand.showPath.repeats)
+    }
+
     @Test func hintLabelsAreOneLetterUntilThereAreTooMany() {
         #expect(HintLabels.make(count: 3) == ["s", "a", "d"])
         #expect(HintLabels.make(count: 14).count == 14)

@@ -47,6 +47,7 @@ A file you choose in Markus opens in the current tab, or in a new tab with Shift
 | Show the outline and move into it, or hide it | ⌘B |
 | Choose a theme | ⇧⌘C |
 | Switch between Match System, Light and Dark | ⇧⌘A |
+| Save a copy somewhere else | ⌘S |
 | Open in your editor | ⌘E |
 
 Vim-style keys also work. Press `?`, or choose Help > Keyboard Shortcuts, to see every shortcut in the app.
@@ -60,7 +61,8 @@ Vim-style keys also work. Press `?`, or choose Help > Keyboard Shortcuts, to see
 | `/` `n` `N`, `esc` | Find (smart case), next, previous, clear the highlight. `ctrl+[` is also `esc` |
 | `gt` `gT`, and `3gt` | Next and previous tab, go to tab 3 |
 | `x` `X` | Close the tab, reopen a closed tab |
-| `gO`, `yy` | Show the outline and move into it, copy the file's path |
+| `gO` | Show the outline and move into it |
+| `ctrl+g`, `yy` | Show, copy the file's full path |
 | `ctrl+j` `ctrl+k`, or `ctrl+n` `ctrl+p` | Move down and up in a picker (⌘O, ⌘P, ⇧⌘C) |
 | In the outline: `f`, `tab` `shift+tab`, `gg` `G`, `return`, `esc` | Jump to a heading by typing its label, move between headings, first and last heading, jump to the heading, leave |
 

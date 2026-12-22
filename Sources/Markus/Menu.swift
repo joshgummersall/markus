@@ -29,7 +29,10 @@ extension AppDelegate: NSMenuDelegate {
             item("New Window", #selector(newWindow), "n"),
             item("Open…", #selector(showRecentFiles), "o"),
             item("Browse…", #selector(openDocument), "o", [.command, .shift]), submenu(Self.recentMenu), .separator(),
-            item("Open in Editor", #selector(openInEditor), "e"), .separator(),
+            item("Save a Copy…", #selector(saveCopy), "s"),
+            item("Open in Editor", #selector(openInEditor), "e"),
+            item("Show in Finder", #selector(showInFinder)),
+            item("Copy Path", #selector(copyPath)), .separator(),
             item("Close Tab", #selector(NSWindow.performClose), "w"),
             item("Reopen Closed Tab", #selector(reopenClosedTab), "t", [.command, .shift]),
         ])
