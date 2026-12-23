@@ -30,6 +30,7 @@ extension AppDelegate: NSMenuDelegate {
             item("Open…", #selector(showRecentFiles), "o"),
             item("Browse…", #selector(openDocument), "o", [.command, .shift]), submenu(Self.recentMenu), .separator(),
             item("Save a Copy…", #selector(saveCopy), "s"),
+            item("Print…", #selector(printPage)),
             item("Open in Editor", #selector(openInEditor), "e"),
             item("Show in Finder", #selector(showInFinder)),
             item("Copy Path", #selector(copyPath)), .separator(),

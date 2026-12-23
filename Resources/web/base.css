@@ -86,3 +86,23 @@ th { font-weight: 600; }
 .hljs-keyword, .hljs-title { font-weight: 600; }
 
 /* Blocks far from the screen skip layout and painting, which keeps long documents small in memory. */
+
+/* Paper, and PDF. These rules win over the theme, which sets sizes for a screen. */
+@media print {
+  :root { --font-size: 11pt !important; --content-width: none !important; }
+  article { padding: 0 3.5em !important; }
+  .markus-copy, .markus-line, .markus-hint { display: none; }
+  ::highlight(markus-match), ::highlight(markus-current) { color: inherit; background-color: transparent; }
+
+  /* Nothing can scroll on paper, so long lines wrap. Browsers do not print backgrounds, so code gets a border. */
+  pre { overflow: visible; white-space: pre-wrap; border: 1px solid var(--border); }
+  table { display: table; width: auto; overflow: visible; }
+
+  p, li { orphans: 3; widows: 3; }
+  img { break-inside: avoid; }
+  img { max-height: 90vh; }
+  /* WebKit ignores `break-after: avoid`. This empty space makes a heading move to the next page
+     unless a few lines fit below it. */
+  h1, h2, h3, h4, h5, h6 { break-inside: avoid; }
+  :is(h1, h2, h3, h4, h5, h6)::after { content: ""; display: block; height: 6em; margin-bottom: -6em; }
+}

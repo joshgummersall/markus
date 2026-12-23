@@ -1,4 +1,5 @@
 import Foundation
+import PDFKit
 import Testing
 import WebKit
 @testable import MarkusCore
@@ -11,7 +12,8 @@ final class PageHarness: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
     private var loaded: CheckedContinuation<Void, Never>?
     private(set) var messages: [[String: Any]] = []
 
-    init(width: Double = 800, remoteImages: Bool = true) async throws {
+    /// With `styled`, the page has the app's styles and its default theme.
+    init(width: Double = 800, remoteImages: Bool = true, styled: Bool = false) async throws {
         let web = URL(filePath: #filePath).appending(path: "../../../Resources/web").standardizedFileURL
         let configuration = WKWebViewConfiguration()
         configuration.defaultWebpagePreferences.allowsContentJavaScript = false
@@ -25,7 +27,8 @@ final class PageHarness: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
         configuration.userContentController.add(self, contentWorld: world, name: "markus")
         webView.navigationDelegate = self
         let shell = PageShell.html(
-            try String(contentsOf: web.appending(path: "page.html"), encoding: .utf8), css: "", remoteImages: remoteImages)
+            try read("page.html").replacing("/*BASE*/", with: styled ? try read("base.css") : ""),
+            css: styled ? try read("../themes/writer.css") : "", remoteImages: remoteImages)
         await withCheckedContinuation {
             loaded = $0
             webView.loadHTMLString(shell, baseURL: nil)
@@ -56,6 +59,22 @@ final class PageHarness: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
     /// Ends a glide at once, since the hidden test page draws no frames.
     func settle() async throws {
         try await run("markus.finishGlide()")
+    }
+
+    /// Prints the page to a PDF, without the print dialog.
+    func pdf() async throws -> PDFDocument {
+        let file = FileManager.default.temporaryDirectory.appending(path: "markus-\(UUID().uuidString).pdf")
+        defer { try? FileManager.default.removeItem(at: file) }
+        let window = NSWindow(contentRect: webView.frame, styleMask: [.titled], backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        window.contentView = webView
+        let operation = await PagePrint.operation(for: webView)
+        operation.showsPrintPanel = false
+        operation.showsProgressPanel = false
+        operation.printInfo.jobDisposition = .save
+        operation.printInfo.dictionary()[NSPrintInfo.AttributeKey.jobSavingURL] = file
+        await PagePrint.run(operation, on: window)
+        return try #require(PDFDocument(url: file))
     }
 
     @discardableResult
@@ -511,5 +530,44 @@ final class PageHarness: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
         }
         #expect(try await page.run("return document.querySelector('code').children.length") as? Int == 0)
         #expect(try await page.content().contains("hljs-keyword"))
+    }
+
+    @Test func highlightsEveryBlockForPrinting() async throws {
+        let page = try await PageHarness()
+        let blocks = String(repeating: "```swift\nlet x = 1\n```\n\n" + String(repeating: "Text.\n\n", count: 60), count: 20)
+        try await page.render(blocks + "```nope\nx\n```\n\n```\nplain\n```")
+        try await page.run("await markus.highlightAll()")
+        #expect(try await page.run("return document.querySelectorAll('.hljs-keyword').length") as? Int == 20)
+        // With nothing left to do, it finishes at once.
+        let start = ContinuousClock.now
+        try await page.run("await markus.highlightAll()")
+        #expect(ContinuousClock.now - start < .seconds(1))
+    }
+
+    @Test func printsWholeLinesAndKeepsHeadingsWithTheirText() async throws {
+        let page = try await PageHarness(styled: true)
+        let long = String(repeating: "word ", count: 40)
+        var text = ""
+        for number in 1...30 {
+            text += "## Heading \(number)\n\n\(String(repeating: "Some plain words. ", count: 10 + number * 3))\n\n"
+            text += "```\n\(long)END\n```\n\n| A | B |\n|---|---|\n| \(long)CELL | b |\n\n"
+        }
+        try await page.render(text + "LAST")
+        let before = try await page.run("window.scrollTo(0, 1500); return window.scrollY") as? Double
+
+        let pdf = try await page.pdf()
+        let whole = try #require(pdf.string)
+        #expect(whole.components(separatedBy: "END").count - 1 == 30)
+        #expect(whole.components(separatedBy: "CELL").count - 1 == 30)
+        #expect(whole.contains("LAST"))
+        #expect(!whole.contains("Copy"))
+        for index in 0..<pdf.pageCount {
+            let sheet = try #require(pdf.page(at: index))
+            let all = try #require(sheet.selection(for: sheet.bounds(for: .mediaBox)))
+            let lines = all.selectionsByLine().filter { $0.string?.contains(/\w/) == true }
+            let lowest = lines.min { $0.bounds(for: sheet).minY < $1.bounds(for: sheet).minY }
+            #expect(lowest?.string?.contains("Heading") != true, "page \(index + 1) ends with a heading")
+        }
+        #expect(try await page.run("return window.scrollY") as? Double == before)
     }
 }

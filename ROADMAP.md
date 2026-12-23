@@ -8,13 +8,11 @@ Deferred from the first version, in no fixed order.
 - **LaTeX math.** Same condition.
 - **`[[wikilinks]]`.** Decide how to find the target: same folder, or a configured root.
 
-## App
-- **Folder sidebar.** Open a folder and browse its files.
-- **Print and PDF export.** Needs print styles and good page breaks.
-
 ## Integration
-- **Rex block.** Show a document inside Rex as a block, once Rex has an API for it. `MarkusCore` and `Page` do not depend on Markus's windows or tabs, so they are the parts to reuse.
+- **Rex block.** Show a document inside Rex as a block, and open Markdown files from Rex's file browser. Rex showed its [first custom blocks](https://www.youtube.com/watch?v=0alUVbKHQbw) in December 2026, but they draw only on a monospace grid, and the Block SDK is not public. Start when the SDK is public and supports graphical blocks.
+  - `MarkusCore` and `Page` do not depend on Markus's windows or tabs, so they are the parts to reuse. How much of `Page` carries over depends on whether a graphical block is HTML, a native view or Rex's own drawing API.
+  - Blocks can offer methods to agents, such as the current heading, the selection, or going to a line.
+  - Blocks seem to run on the server's machine. If so, showing files from a Linux host needs `MarkusCore` to build there.
 
 ## Distribution
 - **Signing and notarization.** Would let macOS remember folder access between versions. Requires a paid Apple developer account.
-- **Older macOS versions and Intel Macs.** Markus currently needs macOS 27 and is tested only on Apple silicon.

@@ -140,6 +140,7 @@ const markus = (() => {
   let waiting = []; // Code elements, in the order they came near the screen.
   let job = null; // { id, code, text, timer }
   let jobCount = 0;
+  let whenHighlighted = () => {}; // Called when no block is waiting.
 
   function startWorker() {
     const started = new Worker(workerURL);
@@ -168,7 +169,7 @@ const markus = (() => {
     if (job) return;
     let code;
     do code = waiting.shift(); while (code && !code.isConnected);
-    if (!code) return;
+    if (!code) return whenHighlighted();
     worker ??= startWorker();
     const id = ++jobCount;
     const timer = setTimeout(() => {
@@ -182,15 +183,29 @@ const markus = (() => {
   // Highlights a block only when it is near the screen, which keeps long documents fast.
   const highlighter = new IntersectionObserver((entries) => {
     for (const { isIntersecting, target } of entries) {
-      if (!isIntersecting) continue;
-      highlighter.unobserve(target);
-      const language = /(?:^|\s)language-([^\s]+)/.exec(target.className)?.[1];
-      if (!language) continue;
-      target.dataset.language = language;
-      waiting.push(target);
+      if (isIntersecting) queue(target);
     }
     highlightNext();
   }, { rootMargin: "1000px" });
+
+  function queue(code) {
+    highlighter.unobserve(code);
+    const language = /(?:^|\s)language-([^\s]+)/.exec(code.className)?.[1];
+    if (!language || code.dataset.language) return;
+    code.dataset.language = language;
+    waiting.push(code);
+  }
+
+  // Highlights every block, for printing. Blocks that are not done in time print plain.
+  const HIGHLIGHT_ALL_TIME = 5_000; // Milliseconds
+  function highlightAll() {
+    document.querySelectorAll(".markus-code > pre > code").forEach(queue);
+    return new Promise((done) => {
+      whenHighlighted = done;
+      setTimeout(done, HIGHLIGHT_ALL_TIME);
+      highlightNext();
+    });
+  }
 
   function decorate(block) {
     const blocks = block.matches("pre") ? [block] : block.querySelectorAll("pre");
@@ -788,7 +803,7 @@ const markus = (() => {
     render, scrollToAnchor, scrollTo, scrollLines, scrollHalfPages, scrollToEdge, scrollToHeading, finishGlide,
     setSmooth: (value) => { smooth = value; },
     currentHeading, showHints, typeHint, hideHints, find, clearFind, clearLine,
-    setTheme,
+    setTheme, highlightAll,
     painted: () => new Promise((done) => {
       requestAnimationFrame(() => requestAnimationFrame(done));
       setTimeout(done, 500); // A hidden page draws no frames.

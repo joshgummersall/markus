@@ -66,6 +66,8 @@ Vim-style keys also work. Press `?`, or choose Help > Keyboard Shortcuts, to see
 | `ctrl+j` `ctrl+k`, or `ctrl+n` `ctrl+p` | Move down and up in a picker (⌘O, ⌘P, ⇧⌘C) |
 | In the outline: `f`, `tab` `shift+tab`, `gg` `G`, `return`, `esc` | Jump to a heading by typing its label, move between headings, first and last heading, jump to the heading, leave |
 
+To print a document or save it as a PDF, choose File > Print.
+
 Links to Markdown files open in the same tab. Web links open in your browser. Other documents open in their default app. Folders, apps and other files that could run are only shown in Finder.
 
 Scripts in documents never run. Footnotes show as plain text [for now](https://github.com/joshgummersall/markus/issues/1).

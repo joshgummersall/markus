@@ -64,6 +64,7 @@ final class Tab: NSObject, NSWindowDelegate {
     private var showsHints = false
     private var showsMatches = false
     private var showsLine = false
+    private var isPrinting = false
 
     /// Called after a render reaches the screen. Used only by the benchmark.
     var onPaint: (() -> Void)?
@@ -244,7 +245,7 @@ final class Tab: NSObject, NSWindowDelegate {
     /// Drops the web view of a tab that is out of sight, to free its memory. The tab keeps its place,
     /// and `activate()` renders it again, at the same place, when it is shown.
     func releasePage() {
-        guard let page, !window.isKeyWindow, !window.occlusionState.contains(.visible) else { return }
+        guard let page, !isPrinting, !window.isKeyWindow, !window.occlusionState.contains(.visible) else { return }
         loading?.cancel()
         watcher = nil
         shownData = nil
@@ -582,6 +583,20 @@ final class Tab: NSObject, NSWindowDelegate {
             toast.show("Saved a copy to \((copy.path as NSString).abbreviatingWithTildeInPath)")
         } catch {
             NSAlert(error: error).runModal()
+        }
+    }
+
+    var canPrint: Bool { page != nil && shownData != nil && !isPrinting }
+
+    func printPage() {
+        guard canPrint, let page, let url = place?.url else { return }
+        isPrinting = true
+        Task {
+            let operation = await PagePrint.operation(for: page.webView)
+            // The dialog offers this as the name of a PDF.
+            operation.jobTitle = url.deletingPathExtension().lastPathComponent
+            await PagePrint.run(operation, on: window)
+            isPrinting = false
         }
     }
 

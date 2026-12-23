@@ -286,6 +286,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     }
 
     @objc func saveCopy(_ sender: Any?) { currentTab?.saveCopy() }
+    @objc func printPage(_ sender: Any?) { currentTab?.printPage() }
     @objc func copyPath(_ sender: Any?) { currentTab?.copyPath() }
 
     @objc func showInFinder(_ sender: Any?) {
@@ -500,6 +501,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         case #selector(saveCopy), #selector(openInEditor), #selector(showInFinder), #selector(copyPath),
              #selector(showFind), #selector(findNext), #selector(findPrevious):
             return currentTab?.place != nil
+        case #selector(printPage):
+            return currentTab?.canPrint ?? false
         case #selector(showOpenFiles):
             return tabs.contains { $0.place != nil }
         case #selector(goBack):
