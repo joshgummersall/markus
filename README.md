@@ -6,6 +6,7 @@ A fast, native Mac app for reading Markdown.
 - Native tabs, with back and forward history in each tab
 - Light and dark mode, and themes in plain CSS
 - Find, zoom, a heading outline that follows your place, and highlighted code blocks
+- YAML front matter shown as a code block above the document
 - Read-only: ⌘E opens the file in your editor
 
 ## Install

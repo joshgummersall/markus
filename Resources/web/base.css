@@ -52,6 +52,9 @@ code, tt { padding: .15em .35em; border-radius: 5px; background: var(--code-bg);
 kbd { padding: .15em .4em; border: 1px solid var(--border); border-bottom-width: 2px; border-radius: 5px; background: var(--code-bg); }
 pre { margin: 0 0 1em; padding: 18px 22px; overflow-x: auto; line-height: 1.5; border-radius: 4px; background: var(--code-bg); }
 pre code { padding: 0; font-size: 1em; background: none; }
+/* The box reaches out to the heading marks, and its text starts where the document's text does.
+   The width is that of "##" and its gap, in the document's font size. */
+pre.front-matter { --hang: calc((2ch + .5em) / .92); margin-left: calc(-1 * var(--hang)); padding-left: var(--hang); }
 
 .markus-code { position: relative; }
 .markus-copy { position: absolute; top: 8px; right: 8px; padding: 3px 9px; font: 12px system-ui; color: var(--muted); background: var(--bg); border: 1px solid var(--border); border-radius: 6px; opacity: 0; }

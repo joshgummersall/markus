@@ -39,9 +39,10 @@ public enum Renderer {
                 cmark_parser_attach_syntax_extension(parser, ext)
             }
         }
-        // Front matter becomes blank lines, so the lines that cmark counts are the file's lines.
+        // Front matter becomes a code block with as many lines, so the lines that cmark counts are
+        // the file's lines.
         let stripped = withoutFrontMatter(text)
-        var body = String(repeating: "\n", count: text[..<stripped.startIndex].filter(\.isNewline).count) + stripped
+        var body = codeBlock(frontMatter: text[..<stripped.startIndex]) + stripped
         body.withUTF8 { bytes in
             bytes.withMemoryRebound(to: CChar.self) { chars in
                 cmark_parser_feed(parser, chars.baseAddress, chars.count)
@@ -55,7 +56,27 @@ public enum Renderer {
         return String(cString: output)
     }
 
-    /// Drops a leading YAML block. Text that opens with `---` but never closes it is left alone.
+    /// Front matter as a YAML code block on the same lines: the two `---` lines become the tags.
+    static func codeBlock(frontMatter: Substring) -> String {
+        var lines = frontMatter.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline).map(String.init)
+        let endsWithNewline = lines.last?.isEmpty == true
+        if endsWithNewline { lines.removeLast() }
+        // Empty front matter becomes blank lines, not an empty block.
+        guard lines.dropFirst().dropLast().contains(where: { !$0.allSatisfy(\.isWhitespace) }) else {
+            return String(repeating: "\n", count: frontMatter.filter(\.isNewline).count)
+        }
+        for index in lines.indices.dropFirst().dropLast() {
+            lines[index] = lines[index].replacing("&", with: "&amp;").replacing("<", with: "&lt;").replacing(">", with: "&gt;")
+        }
+        // Themes can style the block by this class. The opening tag ends on the next line, so that
+        // the code does not start with an empty line.
+        lines[0] = "<pre class=\"front-matter\"><code class=\"language-yaml\""
+        lines[lines.count - 1] = "</code></pre>"
+        lines[1] = ">" + lines[1]
+        return lines.joined(separator: "\n") + (endsWithNewline ? "\n" : "")
+    }
+
+    /// The text after a leading YAML block. Text that opens with `---` but never closes it is left alone.
     static func withoutFrontMatter(_ text: String) -> Substring {
         let text = text.hasPrefix("\u{FEFF}") ? text.dropFirst() : text[...]
         // Swift treats "\r\n" as one newline character, so this handles Windows files too.

@@ -45,8 +45,17 @@ final class TemporaryFolder {
     }
 
     @Test(arguments: ["---\ntitle: Hi\ntags: [a]\n---\n# Body", "---\r\ntitle: Hi\r\n---\r\n# Body", "\u{FEFF}---\na: b\n...\n# Body"])
-    func hidesFrontMatter(_ text: String) {
+    func findsTheEndOfFrontMatter(_ text: String) {
         #expect(Renderer.withoutFrontMatter(text) == "# Body")
+    }
+
+    @Test func showsFrontMatterAsCodeOnTheSameLines() {
+        let text = "---\ntitle: <Hi>\n\nb: 1\n---\n# Body\n"
+        let html = Renderer.markdown(text)
+        #expect(html.contains("<pre class=\"front-matter\"><code class=\"language-yaml\"\n>title: &lt;Hi&gt;\n\nb: 1\n</code></pre>"))
+        #expect(html.contains("<h1 data-sourcepos=\"6:1-6:6\">Body</h1>"))
+        #expect(Renderer.codeBlock(frontMatter: "---\n\n---\n") == "\n\n\n")
+        #expect(Renderer.codeBlock(frontMatter: "") == "")
     }
 
     @Test(arguments: ["---\nJust a sentence.\n\n---\nMore", "---\ntitle: never closed\n", "# Body\n---\na: b\n---\n"])
