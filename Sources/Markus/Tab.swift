@@ -544,8 +544,8 @@ final class Tab: NSObject, NSWindowDelegate {
 
     func showToast(_ message: String) { toast.show(message) }
 
-    func showFind(closesOnReturn: Bool = false) {
-        if page != nil { findBar.show(closesOnReturn: closesOnReturn) }
+    func showFind() {
+        if page != nil { findBar.show() }
     }
 
     func findNext(_ count: Int) {
@@ -673,7 +673,7 @@ final class Tab: NSObject, NSWindowDelegate {
         case .heading(let count): Task { await page?.scroll(headings: count) }
         case .history(let count):
             for _ in 0..<min(abs(count), backward.count + forward.count) { count < 0 ? goBack() : goForward() }
-        case .find: showFind(closesOnReturn: true)
+        case .find: showFind()
         case .findNext(let count):
             findNext(count)
         case .hints(let background):

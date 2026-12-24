@@ -336,8 +336,6 @@ private final class SelectedRow: NSTableRowView {
 final class FindBar: NSStackView, NSSearchFieldDelegate {
     var onFind: (_ text: String, _ step: Int) -> Void = { _, _ in }
     var onClose: (_ keepsMatches: Bool) -> Void = { _ in }
-    /// Vim style: Return accepts the search and goes back to the document.
-    private var closesOnReturn = false
     let field = NSSearchField()
     private let status = NSTextField(labelWithString: "")
 
@@ -356,8 +354,7 @@ final class FindBar: NSStackView, NSSearchFieldDelegate {
 
     required init(coder: NSCoder) { fatalError("Not used") }
 
-    func show(closesOnReturn: Bool) {
-        self.closesOnReturn = closesOnReturn
+    func show() {
         isHidden = false
         window?.makeFirstResponder(field)
     }
@@ -384,12 +381,9 @@ final class FindBar: NSStackView, NSSearchFieldDelegate {
     func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
         switch selector {
         case #selector(NSResponder.insertNewline):
+            // Vim style: Return accepts the search and goes back to the document.
             // Typing has already moved to the first match.
-            if closesOnReturn {
-                close(keepsMatches: true)
-            } else {
-                onFind(field.stringValue, NSEvent.modifierFlags.contains(.shift) ? -1 : 1)
-            }
+            close(keepsMatches: true)
         case #selector(NSResponder.cancelOperation):
             close()
         default:
