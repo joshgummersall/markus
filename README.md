@@ -43,8 +43,7 @@ A file you choose in Markus opens in the current tab, or in a new tab with Shift
 | Find a recent file by name or folder | ⌘O, then Return for the same tab or ⇧Return for a new tab |
 | Browse for a file | ⇧⌘O, then hold Shift as you open it for a new tab |
 | Find an open file by name or folder | ⌘P |
-| Find, then go back to the document with the matches kept | ⌘F, Return |
-| Next match, previous match | ⌘G, ⇧⌘G |
+| Find, next, previous | ⌘F, ⌘G, ⇧⌘G |
 | Show the outline and move into it, or hide it | ⌘B |
 | Choose a theme | ⇧⌘C |
 | Switch between Match System, Light and Dark | ⇧⌘A |
