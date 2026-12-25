@@ -93,7 +93,9 @@ final class OutlineController: NSViewController, KeyList, NSTableViewDataSource,
     }
 
     private func reload() {
-        visible = visibleHeadings(active: hasKeys ? cursor : currentIndex)
+        // The cursor comes from the old headings, so it may point past the end of the new ones.
+        let kept = cursor.flatMap { headings.indices.contains($0) ? $0 : nil }
+        visible = visibleHeadings(active: hasKeys ? kept : currentIndex)
         table.reloadData()
         if hasKeys { select(cursor.flatMap(visible.firstIndex(of:)) ?? 0) } else { markCurrent() }
     }

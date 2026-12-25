@@ -30,6 +30,11 @@ final class Tab: NSObject, NSWindowDelegate {
     private var hasOldSettings = false
     // Building these takes a third of the time to open a tab, so they wait until first use.
     private lazy var outlineItem = makeOutline()
+    /// The share of the window's width that the outline takes. Dragging the divider changes it for this tab.
+    private var outlineFraction: CGFloat = 0.25
+    /// The window's width when the outline last took its share. A divider that moves at this width was dragged.
+    /// Zero while the app itself moves the divider.
+    private var fittedWidth: CGFloat = 0
     private lazy var findBar = makeFindBar()
     private let banner = Banner()
     private let toast = Toast()
@@ -150,8 +155,31 @@ final class Tab: NSObject, NSWindowDelegate {
         let item = NSSplitViewItem(sidebarWithViewController: outline)
         item.minimumThickness = 192
         item.maximumThickness = 400
+        outline.view.setFrameSize(NSSize(width: outlineWidth, height: 0))
         split.insertSplitViewItem(item, at: 0)
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(outlineResized), name: NSSplitView.didResizeSubviewsNotification, object: split.splitView)
         return item
+    }
+
+    /// The outline's share of the window's width, held within the outline's limits.
+    private var outlineWidth: CGFloat {
+        min(max((window.frame.width * outlineFraction).rounded(), 192), 400)
+    }
+
+    /// Gives the outline its share of the window again, after the window changed size.
+    private func fitOutline() {
+        guard outline != nil, !outlineItem.isCollapsed else { return }
+        fittedWidth = 0
+        split.splitView.setPosition(outlineWidth, ofDividerAt: 0)
+        fittedWidth = window.frame.width
+    }
+
+    /// A drag of the divider sets the share that the outline keeps from then on.
+    @objc private func outlineResized(_ notification: Notification) {
+        guard notification.userInfo?["NSSplitViewDividerIndex"] != nil, window.frame.width == fittedWidth,
+              let outline, !outlineItem.isCollapsed, outline.view.frame.width != outlineWidth else { return }
+        outlineFraction = outline.view.frame.width / window.frame.width
     }
 
     private func makeFindBar() -> FindBar {
@@ -170,6 +198,16 @@ final class Tab: NSObject, NSWindowDelegate {
         window.title = place?.url.lastPathComponent ?? "Markus"
         window.representedURL = place?.url
         window.tab.toolTip = place?.url.path
+        // The tab bar is hidden while the window has one tab, so the title bar shows the path too.
+        titleField?.toolTip = place?.url.path
+    }
+
+    /// The text field that draws the window's title. AppKit owns it, so it is found by its place in the title bar.
+    private var titleField: NSTextField? {
+        func search(_ view: NSView) -> NSTextField? {
+            (view as? NSTextField) ?? view.subviews.lazy.compactMap(search).first
+        }
+        return window.standardWindowButton(.closeButton)?.superview.flatMap(search)
     }
 
     private func themeColors() -> ThemeColors {
@@ -743,16 +781,26 @@ final class Tab: NSObject, NSWindowDelegate {
         if !visible, outline?.isFocused == true { focusPage() }
         // A new item starts collapsed, so that it can slide in.
         if outline == nil { outlineItem.isCollapsed = true }
+        fittedWidth = 0
         let isOnScreen = window.occlusionState.contains(.visible)
         guard isOnScreen, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
             outlineItem.isCollapsed = !visible
+            fitOutline()
             return
+        }
+        if visible {
+            // The window may have changed size while the outline was hidden, so the outline takes its share before it slides in.
+            outlineItem.isCollapsed = false
+            fitOutline()
+            outlineItem.isCollapsed = true
         }
         window.layoutIfNeeded()
         NSAnimationContext.runAnimationGroup { animation in
             animation.duration = 0.2
             animation.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
             outlineItem.animator().isCollapsed = !visible
+        } completionHandler: { [weak self] in
+            MainActor.assumeIsolated { self?.fitOutline() }
         }
     }
 
@@ -814,7 +862,10 @@ final class Tab: NSObject, NSWindowDelegate {
         }
     }
 
-    func windowDidResize(_ notification: Notification) { app.saveSessionSoon() }
+    func windowDidResize(_ notification: Notification) {
+        fitOutline()
+        app.saveSessionSoon()
+    }
     func windowDidMove(_ notification: Notification) { app.saveSessionSoon() }
 
     func windowWillClose(_ notification: Notification) {
