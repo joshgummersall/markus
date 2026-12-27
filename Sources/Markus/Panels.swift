@@ -140,22 +140,29 @@ final class OutlineController: NSViewController, KeyList, NSTableViewDataSource,
     }
 
     @objc private func clicked() {
-        if visible.indices.contains(table.clickedRow) { onSelect(headings[visible[table.clickedRow]]) }
+        guard visible.indices.contains(table.clickedRow) else { return }
+        // The first click of a double click may open or close a section, so the second may be on another heading.
+        if let event = NSApp.currentEvent, event.type == .leftMouseUp, event.clickCount > 1 { return onLeave() }
+        let heading = headings[visible[table.clickedRow]]
+        // The page reports its new place a moment later. Without this, the list goes back to the old place until then.
+        currentAnchor = heading.anchor
+        onSelect(heading)
     }
 
-    /// Takes the keyboard from the page.
+    /// Takes the keyboard from the page, and starts at the current heading.
     func focus() {
+        guard !isFocused else { return }
         view.window?.makeFirstResponder(table)
+        show(active: currentIndex ?? visible.first)
     }
 
     private func focusChanged(_ focused: Bool) {
         hasKeys = focused
-        hints = nil
-        table.reloadData()
-        if focused {
-            // Start at the current heading.
-            show(active: currentIndex ?? visible.first)
-        } else {
+        // A click gives the table the keys before the table looks for the row under the pointer.
+        // So the rows must not move here, or the click goes to another heading.
+        if !focused {
+            hints = nil
+            table.reloadData()
             markCurrent()
         }
         table.enumerateAvailableRowViews { row, _ in row.needsDisplay = true }

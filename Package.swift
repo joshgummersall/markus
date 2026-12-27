@@ -24,6 +24,6 @@ let package = Package(
             dependencies: ["MarkusCore"],
             swiftSettings: [.defaultIsolation(MainActor.self)]
         ),
-        .testTarget(name: "MarkusTests", dependencies: ["MarkusCore"]),
+        .testTarget(name: "MarkusTests", dependencies: ["Markus", "MarkusCore"]),
     ]
 )
