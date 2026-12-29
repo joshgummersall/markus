@@ -32,6 +32,7 @@ final class Page: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     private static let shell = resource("page.html").replacing("/*BASE*/", with: resource("base.css"))
     private static let script = PageShell.script(
         page: resource("page.js"), worker: resource("highlight.js") + "\n" + resource("highlight-worker.js"))
+    private static let mermaid = MermaidLibrary(folder: Paths.resources.appending(path: "web"))
     private var css: String
     private var remoteImages: Bool
     private var loading: WKNavigation?
@@ -76,6 +77,8 @@ final class Page: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         webView = PageWebView(frame: NSRect(x: 0, y: 0, width: 900, height: 900), configuration: configuration)
         super.init()
         configuration.userContentController.add(WeakHandler(self), contentWorld: Self.world, name: "markus")
+        configuration.userContentController.addScriptMessageHandler(
+            Self.mermaid, contentWorld: Self.world, name: "mermaid")
         webView.navigationDelegate = self
         webView.underPageBackgroundColor = .clear
         load()

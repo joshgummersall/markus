@@ -11,10 +11,12 @@ final class PageHarness: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
     private let world = PageWorld.shared
     private var loaded: CheckedContinuation<Void, Never>?
     private(set) var messages: [[String: Any]] = []
+    let mermaid: MermaidLibrary
 
     /// With `styled`, the page has the app's styles and its default theme.
     init(width: Double = 800, remoteImages: Bool = true, styled: Bool = false) async throws {
         let web = URL(filePath: #filePath).appending(path: "../../../Resources/web").standardizedFileURL
+        mermaid = MermaidLibrary(folder: web)
         let configuration = WKWebViewConfiguration()
         configuration.defaultWebpagePreferences.allowsContentJavaScript = false
         let read = { (name: String) in try String(contentsOf: web.appending(path: name), encoding: .utf8) }
@@ -25,6 +27,7 @@ final class PageHarness: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
         webView = WKWebView(frame: NSRect(x: 0, y: 0, width: width, height: 600), configuration: configuration)
         super.init()
         configuration.userContentController.add(self, contentWorld: world, name: "markus")
+        configuration.userContentController.addScriptMessageHandler(mermaid, contentWorld: world, name: "mermaid")
         webView.navigationDelegate = self
         let shell = PageShell.html(
             try read("page.html").replacing("/*BASE*/", with: styled ? try read("base.css") : ""),
@@ -536,11 +539,11 @@ final class PageHarness: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
         let page = try await PageHarness()
         let blocks = String(repeating: "```swift\nlet x = 1\n```\n\n" + String(repeating: "Text.\n\n", count: 60), count: 20)
         try await page.render(blocks + "```nope\nx\n```\n\n```\nplain\n```")
-        try await page.run("await markus.highlightAll()")
+        try await page.run("await markus.finishBlocks()")
         #expect(try await page.run("return document.querySelectorAll('.hljs-keyword').length") as? Int == 20)
         // With nothing left to do, it finishes at once.
         let start = ContinuousClock.now
-        try await page.run("await markus.highlightAll()")
+        try await page.run("await markus.finishBlocks()")
         #expect(ContinuousClock.now - start < .seconds(1))
     }
 

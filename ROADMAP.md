@@ -4,8 +4,8 @@ Deferred from the first version, in no fixed order.
 
 ## Markdown
 - **Footnotes.** Off for now, because the Markdown library can crash on them. See [issue 1](https://github.com/joshgummersall/markus/issues/1).
-- **Mermaid diagrams.** Load the library only for documents that use it.
-- **LaTeX math.** Same condition.
+- **Find in diagrams.** A diagram is an image, so Find skips its text.
+- **LaTeX math.** Load the library only for documents that use it, as for Mermaid.
 - **`[[wikilinks]]`.** Decide how to find the target: same folder, or a configured root.
 
 ## Integration

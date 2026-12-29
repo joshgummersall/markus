@@ -131,80 +131,257 @@ const markus = (() => {
 
   // ---- Code blocks ----
 
-  // highlight.js runs in a worker, so a slow block cannot freeze the page. Some crafted blocks take
-  // it a time that grows with the square of their length, so a block that takes longer than this
-  // stays plain, and a new worker takes the rest.
-  const HIGHLIGHT_TIME = 3_000; // Milliseconds
-  const workerURL = URL.createObjectURL(new Blob([HIGHLIGHT_WORKER], { type: "text/javascript" }));
-  let worker = null;
-  let waiting = []; // Code elements, in the order they came near the screen.
-  let job = null; // { id, code, text, timer }
-  let jobCount = 0;
-  let whenHighlighted = () => {}; // Called when no block is waiting.
+  // Libraries run in a worker, so a slow block cannot freeze the page. Some crafted blocks take them
+  // a time that grows with the square of their length, so a block that takes longer than this stays
+  // plain, and a new worker takes the rest.
+  const BLOCK_TIME = 3_000; // Milliseconds
 
-  function startWorker() {
-    const started = new Worker(workerURL);
-    started.onmessage = ({ data: { id, html } }) => {
+  // Takes code elements one at a time. `source` returns the worker's script, and is called only when
+  // the first element comes. `input` returns what to send with an element's text. `show` gets the
+  // worker's result, which is null for a block that it could not read.
+  function workerQueue(source, input, show) {
+    let url = null;
+    let worker = null;
+    let waiting = []; // In the order they came near the screen.
+    let job = null; // { id, code, text, timer }
+    let count = 0;
+    let whenDone = () => {}; // Called when no block is waiting.
+
+    async function next() {
+      if (job) return;
+      let code;
+      do code = waiting.shift(); while (code && !code.isConnected);
+      if (!code) return whenDone();
+      const current = job = { id: ++count, code, text: code.textContent, timer: 0 };
+      if (!worker) {
+        url ??= URL.createObjectURL(new Blob([await source()], { type: "text/javascript" }));
+        if (job !== current) return; // Stopped in the meantime.
+        worker = new Worker(url);
+        worker.onmessage = ({ data }) => finish(data);
+      }
+      current.timer = setTimeout(() => {
+        stop();
+        show(code, null);
+        next();
+      }, BLOCK_TIME);
+      worker.postMessage({ id: current.id, text: current.text, ...input(code) });
+    }
+
+    async function finish({ id, result }) {
       if (id !== job?.id) return;
       const { code, text, timer } = job;
       clearTimeout(timer);
+      if (code.isConnected && code.textContent === text) await show(code, result);
+      if (id !== job?.id) return;
       job = null;
-      if (html !== null && code.isConnected && code.textContent === text) {
-        code.innerHTML = html;
-        refreshFind();
-      }
-      highlightNext();
+      next();
+    }
+
+    function stop() {
+      if (!job) return;
+      clearTimeout(job.timer);
+      worker?.terminate();
+      worker = job = null;
+    }
+
+    return {
+      add(code) { waiting.push(code); },
+      next,
+      clear() {
+        waiting = [];
+        stop();
+      },
+      done: () => new Promise((done) => {
+        whenDone = done;
+        next();
+      }),
     };
-    return started;
   }
 
-  function stopHighlighting() {
-    if (!job) return;
-    clearTimeout(job.timer);
-    worker.terminate();
-    worker = job = null;
+  const highlighting = workerQueue(
+    () => HIGHLIGHT_WORKER,
+    (code) => ({ language: code.dataset.language }),
+    (code, html) => {
+      if (html === null) return;
+      code.innerHTML = html;
+      refreshFind();
+    });
+
+  // Mermaid is large, so the app sends it only to a page that has a diagram.
+  const diagrams = workerQueue(
+    () => window.webkit.messageHandlers.mermaid.postMessage(null),
+    (code) => ({
+      font: getComputedStyle(document.body).fontFamily,
+      width: code.closest(".markus-code").clientWidth,
+    }),
+    showDiagram);
+
+  function runQueues() {
+    highlighting.next();
+    diagrams.next();
   }
 
-  function highlightNext() {
-    if (job) return;
-    let code;
-    do code = waiting.shift(); while (code && !code.isConnected);
-    if (!code) return whenHighlighted();
-    worker ??= startWorker();
-    const id = ++jobCount;
-    const timer = setTimeout(() => {
-      stopHighlighting();
-      highlightNext();
-    }, HIGHLIGHT_TIME);
-    job = { id, code, text: code.textContent, timer };
-    worker.postMessage({ id, text: job.text, language: code.dataset.language });
-  }
-
-  // Highlights a block only when it is near the screen, which keeps long documents fast.
-  const highlighter = new IntersectionObserver((entries) => {
+  // Works on a block only when it is near the screen, which keeps long documents fast.
+  const nearby = new IntersectionObserver((entries) => {
     for (const { isIntersecting, target } of entries) {
       if (isIntersecting) queue(target);
     }
-    highlightNext();
+    runQueues();
   }, { rootMargin: "1000px" });
 
+  const languageOf = (code) => /(?:^|\s)language-([^\s]+)/.exec(code.className)?.[1];
+
   function queue(code) {
-    highlighter.unobserve(code);
-    const language = /(?:^|\s)language-([^\s]+)/.exec(code.className)?.[1];
+    nearby.unobserve(code);
+    const language = languageOf(code);
     if (!language || code.dataset.language) return;
     code.dataset.language = language;
-    waiting.push(code);
+    (language === "mermaid" ? diagrams : highlighting).add(code);
   }
 
-  // Highlights every block, for printing. Blocks that are not done in time print plain.
-  const HIGHLIGHT_ALL_TIME = 5_000; // Milliseconds
-  function highlightAll() {
+  // Finishes every block, for printing. Blocks that are not done in time print plain.
+  const FINISH_TIME = 5_000; // Milliseconds
+  async function finishBlocks() {
     document.querySelectorAll(".markus-code > pre > code").forEach(queue);
-    return new Promise((done) => {
-      whenHighlighted = done;
-      setTimeout(done, HIGHLIGHT_ALL_TIME);
-      highlightNext();
+    await Promise.race([
+      Promise.all([highlighting.done(), diagrams.done()]),
+      new Promise((done) => setTimeout(done, FINISH_TIME)),
+    ]);
+    await addPrintedDiagrams();
+  }
+
+  // ---- Diagrams ----
+
+  // Mermaid reads its colors from the `--mermaid` variables. A theme can set them too.
+  const DIAGRAM_STYLE = `:root {
+    --mermaid-background: var(--bg);
+    --mermaid-primaryColor: var(--code-bg);
+    --mermaid-primaryTextColor: var(--fg);
+    --mermaid-primaryBorderColor: var(--muted);
+    --mermaid-lineColor: var(--muted);
+    --mermaid-clusterBkg: var(--bg);
+    --mermaid-clusterBorder: var(--border);
+    --mermaid-noteBkgColor: color-mix(in srgb, var(--accent) 15%, var(--bg));
+    --mermaid-noteTextColor: var(--fg);
+    --mermaid-noteBorderColor: var(--accent);
+    --mermaid-rowOdd: var(--bg);
+    --mermaid-rowEven: var(--code-bg);
+    --mermaid-erMarkerFill: var(--bg);
+    --mermaid-gridColor: var(--border);
+    --mermaid-doneTaskBkgColor: var(--border);
+    --mermaid-doneTaskBorderColor: var(--muted);
+    --mermaid-activeTaskBkgColor: var(--code-bg);
+    --mermaid-activeTaskBorderColor: var(--accent);
+    --mermaid-critBkgColor: var(--hl-deletion);
+    --mermaid-critBorderColor: var(--hl-deletion);
+    --mermaid-critTextColor: var(--bg);
+    --mermaid-pieStrokeColor: var(--bg);
+    --mermaid-pieOuterStrokeColor: var(--bg);
+    --mermaid-pieSectionTextColor: var(--bg);
+    ${["type", "number", "addition", "deletion", "comment", "keyword"].map((name, index) =>
+      `--mermaid-pie${index + 1}: var(--hl-${name}); --mermaid-pie${index + 7}: var(--hl-${name});`).join(" ")}
+  }
+  .pieCircle { opacity: 1; }
+  .lineWrapper > line { stroke: var(--muted); }
+  .lineWrapper > path { fill: var(--muted); }
+  @media (prefers-color-scheme: dark) { .rects > .rect { fill-opacity: .25; } }`;
+
+  // Mermaid picks text colors for its own light theme. This makes text on a color that the author
+  // chose black or white, whichever is easier to read, unless the author chose its color as well.
+  function colorText(drawing) {
+    for (const shape of drawing.querySelectorAll(".node > [fill], .cluster > [fill]")) {
+      const fill = shape.getAttribute("fill");
+      const showsBackground = /^(var|none|transparent|rgba|hsla|#(.{4}|.{8})$)|\//.test(fill);
+      if (shape.localName === "text" || showsBackground) continue;
+      // `r` is 1 on a light color and 0 on a dark one, by the luminance that WCAG defines.
+      const light = `color(from ${fill} srgb-linear clamp(0, (.2126 * r + .7152 * g + .0722 * b - .179) * 1e9, 1) 0 0 / 1)`;
+      for (const text of shape.parentElement.querySelectorAll(":scope > text")) {
+        if (/^(var|$)/.test(text.getAttribute("fill") ?? "")) {
+          text.setAttribute("fill", `color(from ${light} srgb calc(1 - r) calc(1 - r) calc(1 - r))`);
+        }
+      }
+    }
+  }
+
+  const SVG_DATA = "data:image/svg+xml,";
+
+  // The drawing is an image, so nothing in it can run, load anything or change the page. It holds the
+  // theme, so it follows light and dark by itself.
+  function diagramImage({ svg, width }) {
+    const drawing = new DOMParser().parseFromString(svg, "image/svg+xml").documentElement;
+    const style = document.createElementNS("http://www.w3.org/2000/svg", "style");
+    style.textContent = DIAGRAM_STYLE + document.getElementById("theme").textContent;
+    drawing.prepend(style);
+    colorText(drawing);
+    const image = document.createElement("img");
+    image.alt = "Diagram";
+    image.width = Math.ceil(width);
+    image.src = SVG_DATA + encodeURIComponent(new XMLSerializer().serializeToString(drawing));
+    return image;
+  }
+
+  // Without a result, the block shows its source.
+  async function showDiagram(code, result) {
+    const frame = code.closest(".markus-code");
+    let image = null;
+    try {
+      image = result && diagramImage(result);
+      await image?.decode();
+    } catch { image = null; }
+    keepPlace(frame, () => setDiagram(frame, image));
+    refreshFind();
+  }
+
+  // Paper is light, but an image keeps the dark colors of the screen. So each diagram gets a copy
+  // that is always light, which only print shows.
+  async function addPrintedDiagrams() {
+    const copies = [...document.querySelectorAll(".markus-diagram > img:only-of-type")].map((image) => {
+      const copy = image.cloneNode();
+      copy.className = "markus-print";
+      copy.src = SVG_DATA + encodeURIComponent(decodeURIComponent(image.src.slice(SVG_DATA.length))
+        .replace(/\(\s*prefers-color-scheme\s*:\s*dark\s*\)/gi, "(max-width: 0px)")
+        .replace(/\(\s*prefers-color-scheme\s*:\s*light\s*\)/gi, "(min-width: 0px)"));
+      image.after(copy);
+      return copy.decode().catch(() => copy.remove());
     });
+    await Promise.all(copies);
+  }
+
+  function setDiagram(frame, image) {
+    for (const old of frame.querySelectorAll(":scope > img")) old.remove();
+    if (image) frame.prepend(image);
+    frame.classList.toggle("markus-diagram", image !== null);
+  }
+
+  // A changed diagram keeps its old drawing until the new one is ready, so the page does not jump.
+  function reuseDiagrams(images, nodes) {
+    const frames = nodes.filter((node) => node.matches?.(".markus-code"))
+      .filter((frame) => languageOf(frame.querySelector("code")) === "mermaid" && !frame.querySelector("img"));
+    images.filter((image) => !image.isConnected).slice(0, frames.length).forEach((image, index) => {
+      setDiagram(frames[index], image);
+      queue(frames[index].querySelector("code"));
+    });
+    diagrams.next();
+  }
+
+  // Draws the diagrams again, in the colors and font of a new theme.
+  function redrawDiagrams() {
+    for (const code of document.querySelectorAll(".markus-diagram > pre > code")) diagrams.add(code);
+    diagrams.next();
+  }
+
+  // Runs `change`, which may change the height of `element`, and keeps what is on screen in place.
+  function keepPlace(element, change) {
+    const { top, bottom } = element.getBoundingClientRect();
+    change();
+    placeLine();
+    const moved = element.getBoundingClientRect().bottom - bottom;
+    if (target !== null) return window.scrollTo(window.scrollX, target);
+    if (top >= 0 || !moved) return;
+    window.scrollTo(window.scrollX, window.scrollY + moved);
+    if (goal !== null) goal += moved;
+    glideY += moved;
+    if (landed) landed.y += moved;
   }
 
   function decorate(block) {
@@ -217,7 +394,7 @@ const markus = (() => {
         for (const line of code.querySelectorAll("br")) line.replaceWith("\n");
         code.textContent = code.textContent;
       }
-      highlighter.observe(code);
+      nearby.observe(code);
       const frame = document.createElement("div");
       frame.className = "markus-code";
       const button = document.createElement("button");
@@ -281,6 +458,7 @@ const markus = (() => {
       else positions.set(key, [index]);
     });
 
+    const images = old.flatMap(({ node }) => [...node.querySelectorAll?.(":scope.markus-diagram > img:not(.markus-print)") ?? []]);
     const middle = [];
     const fragment = document.createDocumentFragment();
     let position = 0; // Everything in `old` before this is reused or removed.
@@ -302,6 +480,7 @@ const markus = (() => {
     for (let i = 0; i < start; i++) moveLines(shown[i].node, next[i].node);
     for (let i = 1; i <= end; i++) moveLines(shown[shown.length - i].node, next[next.length - i].node);
     article.insertBefore(fragment, end ? shown[shown.length - end].node : null);
+    reuseDiagrams(images, middle.map(({ node }) => node));
     shown = [...shown.slice(0, start), ...middle, ...shown.slice(shown.length - end)];
   }
 
@@ -309,8 +488,8 @@ const markus = (() => {
   function render(html, options) {
     hideHints();
     if (options.isNew) {
-      waiting = [];
-      stopHighlighting();
+      highlighting.clear();
+      diagrams.clear();
       document.querySelector("article").replaceChildren();
       shown = [];
       clearFind();
@@ -334,30 +513,37 @@ const markus = (() => {
     return headings();
   }
 
-  // The box of the block that holds line `number` of a Markdown file: the last block that starts on
-  // or before it. Null when the file has no such block.
-  function blockBox(number) {
+  // The block that holds line `number` of a Markdown file: the last block that starts on or before it.
+  // Undefined when the file has no such block.
+  function blockAt(number) {
     const elements = document.querySelectorAll("[data-sourcepos]");
     let found = elements[0];
     for (const element of elements) {
       if (Number.parseInt(element.dataset.sourcepos, 10) > number) break;
       found = element;
     }
-    if (!found) return null;
-    const rect = found.getBoundingClientRect();
-    return { top: rect.top + window.scrollY, height: rect.height };
+    return found?.closest(".markus-diagram") ?? found;
   }
 
+  let marked = null; // The block with a band behind it.
+
   // A band behind the line that was asked for. It stays until Escape.
-  function markLine({ top, height }) {
+  function markLine(block) {
     clearLine();
-    const pre = document.querySelector("article");
+    marked = block;
     const mark = document.createElement("div");
     mark.className = "markus-line";
-    mark.style.top = `${top - (pre.getBoundingClientRect().top + window.scrollY)}px`;
-    mark.style.height = `${height}px`;
-    pre.append(mark);
+    document.querySelector("article").append(mark);
+    placeLine();
     requestAnimationFrame(() => requestAnimationFrame(() => mark.classList.add("on")));
+  }
+
+  function placeLine() {
+    const mark = [...document.querySelectorAll(".markus-line")].at(-1);
+    if (!mark || !marked?.isConnected) return;
+    const { top, height } = marked.getBoundingClientRect();
+    mark.style.top = `${top - document.querySelector("article").getBoundingClientRect().top}px`;
+    mark.style.height = `${height}px`;
   }
 
   function clearLine() {
@@ -371,10 +557,11 @@ const markus = (() => {
   function scrollToAnchor(anchor) {
     landed = null;
     const line = /^L([1-9]\d*)$/.exec(anchor);
-    const box = line && blockBox(Number(line[1]));
-    if (box) {
-      markLine(box);
-      return leap(() => window.scrollTo(window.scrollX, Math.max(0, box.top - window.innerHeight / 4))) ? "moved" : "stayed";
+    const block = line && blockAt(Number(line[1]));
+    if (block) {
+      markLine(block);
+      const top = window.scrollY + block.getBoundingClientRect().top;
+      return leap(() => window.scrollTo(window.scrollX, Math.max(0, top - window.innerHeight / 4))) ? "moved" : "stayed";
     }
     const element = anchor === "" || anchor === "top" ? document.body : findAnchor(anchor);
     if (!element) return "missing";
@@ -420,6 +607,7 @@ const markus = (() => {
     if (style.textContent === css) return;
     style.textContent = css;
     reportBackground();
+    redrawDiagrams();
   }
 
   // ---- Keyboard movement ----
@@ -582,7 +770,7 @@ const markus = (() => {
   function findRanges(text) {
     const matchesCase = text !== text.toLowerCase();
     const walker = document.createTreeWalker(document.querySelector("article"), NodeFilter.SHOW_TEXT,
-      (node) => node.parentElement.closest(".markus-copy") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT);
+      (node) => node.parentElement.closest(".markus-copy, .markus-diagram > pre") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT);
     const pieces = []; // Text nodes, and where each starts in `all`.
     let all = "";
     let block = null;
@@ -803,7 +991,7 @@ const markus = (() => {
     render, scrollToAnchor, scrollTo, scrollLines, scrollHalfPages, scrollToEdge, scrollToHeading, finishGlide,
     setSmooth: (value) => { smooth = value; },
     currentHeading, showHints, typeHint, hideHints, find, clearFind, clearLine,
-    setTheme, highlightAll,
+    setTheme, finishBlocks,
     painted: () => new Promise((done) => {
       requestAnimationFrame(() => requestAnimationFrame(done));
       setTimeout(done, 500); // A hidden page draws no frames.

@@ -6,8 +6,8 @@ public enum PagePrint {
     /// `@media print` in base.css sets how the document looks on paper.
     @MainActor
     public static func operation(for webView: WKWebView) async -> NSPrintOperation {
-        // The page colors code only near the screen, so the rest needs its colors now.
-        _ = try? await webView.callAsyncJavaScript("await markus.highlightAll()", contentWorld: PageWorld.shared)
+        // The page colors code and draws diagrams only near the screen, so the rest needs that now.
+        _ = try? await webView.callAsyncJavaScript("await markus.finishBlocks()", contentWorld: PageWorld.shared)
         let info = NSPrintInfo.shared.copy() as! NSPrintInfo
         info.leftMargin = 36
         info.rightMargin = 36

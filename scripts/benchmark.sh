@@ -3,6 +3,11 @@
 set -eu
 cd "$(dirname "$0")/.."
 runs="${1:-5}"
+# A locked screen draws no frames, so a run would never end.
+if ioreg -n Root -d1 | grep -q 'CGSSessionScreenIsLocked"=Yes'; then
+  echo "Unlock the screen first." >&2
+  exit 1
+fi
 [ -d dist/Markus.app ] || scripts/build.sh
 
 work="$(mktemp -d)"

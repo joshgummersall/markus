@@ -6,6 +6,7 @@ A fast, native Mac app for reading Markdown.
 - Native tabs, with back and forward history in each tab
 - Light and dark mode, and themes in plain CSS
 - Find, zoom, a heading outline that follows your place, and highlighted code blocks
+- [Mermaid](https://mermaid.js.org) diagrams, in the colors of the theme
 - YAML front matter shown as a code block above the document
 - Read-only: ⌘E opens the file in your editor
 
@@ -70,6 +71,8 @@ Vim-style keys also work. Press `?`, or choose Help > Keyboard Shortcuts, to see
 To print a document or save it as a PDF, choose File > Print.
 
 Links to Markdown files open in the same tab. Web links open in your browser. Other documents open in their default app. Folders, apps and other files that could run are only shown in Finder.
+
+A `mermaid` code block shows as a diagram, or as its source if Mermaid cannot read it. Copy copies the source. Diagrams use the theme's colors and font, so Markus ignores a `theme` set in the diagram, but keeps colors from `style` and `classDef`. Links in diagrams do not work, and Find does not search diagrams.
 
 Scripts in documents never run. Footnotes show as plain text [for now](https://github.com/joshgummersall/markus/issues/1).
 
@@ -138,4 +141,4 @@ To release, set `VERSION`, commit, and push a matching tag such as `v0.2.0`. Git
 
 ## License
 
-[MIT](LICENSE). Markus includes [highlight.js](Resources/web/highlight.LICENSE) (BSD 3-Clause), [swift-cmark](https://github.com/swiftlang/swift-cmark) (BSD 2-Clause) and [TOMLDecoder](https://github.com/dduan/TOMLDecoder) (MIT).
+[MIT](LICENSE). Markus includes [highlight.js](Resources/web/highlight.LICENSE) (BSD 3-Clause), [Mermaid](Resources/web/mermaid.LICENSE) (MIT), [swift-cmark](https://github.com/swiftlang/swift-cmark) (BSD 2-Clause) and [TOMLDecoder](https://github.com/dduan/TOMLDecoder) (MIT).

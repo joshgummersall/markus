@@ -36,6 +36,8 @@ Typography is optional, because `Resources/web/base.css` supplies it. Set it onl
 | `--font-body`, `--font-heading`, `--font-mono` | Font lists. End each with a system font, such as `ui-serif`, `system-ui` or `ui-monospace`. |
 | `--font-size`, `--line-height`, `--content-width` | `16px` to `19px`; `1.5` to `1.75`; a width that gives about 60 to 75 characters in a line |
 
+Mermaid diagrams take their colors from the variables above. To change one, set a Mermaid variable such as `--mermaid-primaryColor` (boxes) or `--mermaid-lineColor`. The list is `DIAGRAM_STYLE` in `Resources/web/page.js`.
+
 After the variables, a theme may add ordinary CSS rules. Content is inside `<article>`. Keep these rules few. Markus refuses a theme that uses `url()`, `src()`, `image()` or `image-set()` for anything but `url(data:…)`, so do not use web fonts or other outside files.
 
 ## Color mapping
