@@ -3,7 +3,7 @@ import PackageDescription
 
 let package = Package(
     name: "Markus",
-    platforms: [.macOS("27.0")],
+    platforms: [.macOS("15.0")],
     dependencies: [
         .package(url: "https://github.com/swiftlang/swift-cmark", exact: "0.9.0"),
         .package(url: "https://github.com/dduan/TOMLDecoder", exact: "0.4.5"),

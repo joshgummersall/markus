@@ -17,7 +17,7 @@ cask "markus" do
   end
 
   depends_on arch: :arm64
-  depends_on macos: :golden_gate
+  depends_on macos: :sequoia
 
   app "Markus.app"
   binary "#{appdir}/Markus.app/Contents/Resources/bin/markus"

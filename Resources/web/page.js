@@ -430,7 +430,17 @@ const markus = (() => {
   let target = null; // A position to hold while images load, until the user scrolls.
 
   function parse(html, options) {
-    const body = new DOMParser().parseFromString(html, "text/html").body;
+    // In a whole document, an element with a name such as "body" replaces `document.body`, even for
+    // the app's scripts. A document could use that to get past the sanitizer. A template has no such names.
+    const template = document.createElement("template");
+    template.innerHTML = html;
+    const body = template.content;
+    // The controls in a form replace its properties in the same way, so this reads none of them.
+    for (const form of body.querySelectorAll("form")) {
+      const range = document.createRange();
+      range.selectNodeContents(form);
+      Element.prototype.replaceWith.call(form, range.extractContents());
+    }
     sanitize(body, options);
     addAnchors(body);
     const nodes = [...body.childNodes];
