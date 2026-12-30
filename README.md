@@ -12,7 +12,7 @@ A fast, native Mac app for reading Markdown.
 
 ## Install
 
-Needs macOS 27 on Apple silicon.
+Needs macOS 15 or later on Apple silicon.
 
 ```sh
 brew install --cask joshgummersall/markus/markus

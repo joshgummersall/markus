@@ -3,7 +3,10 @@
 set -eu
 cd "$(dirname "$0")/.."
 
-swift build -c release --product Markus
+# SwiftPM records the oldest macOS as the SDK, and AppKit then gives the app an old look and behavior.
+oldest="$(plutil -extract LSMinimumSystemVersion raw Resources/Info.plist)"
+swift build -c release --product Markus \
+  -Xlinker -platform_version -Xlinker macos -Xlinker "$oldest" -Xlinker "$(xcrun --show-sdk-version)"
 app=dist/Markus.app
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
