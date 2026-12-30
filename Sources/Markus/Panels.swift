@@ -263,7 +263,7 @@ final class OutlineController: NSViewController, KeyList, NSTableViewDataSource,
         let cell = NSTableCellView()
         cell.addSubview(label)
         var constraints = [
-            label.leadingAnchor.constraint(equalTo: cell.leadingAnchor, constant: (16 + CGFloat(heading.level - top) * 12) * zoom),
+            label.leadingAnchor.constraint(equalTo: cell.leadingAnchor, constant: (16 + Double(heading.level - top) * 12) * zoom),
             label.centerYAnchor.constraint(equalTo: cell.centerYAnchor),
         ]
         if let hints, let text = hints.labels[row], text.hasPrefix(hints.typed) {
