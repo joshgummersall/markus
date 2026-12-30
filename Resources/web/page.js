@@ -264,6 +264,7 @@ const markus = (() => {
     --mermaid-noteBkgColor: color-mix(in srgb, var(--accent) 15%, var(--bg));
     --mermaid-noteTextColor: var(--fg);
     --mermaid-noteBorderColor: var(--accent);
+    --mermaid-sequenceNumberColor: var(--bg);
     --mermaid-rowOdd: var(--bg);
     --mermaid-rowEven: var(--code-bg);
     --mermaid-erMarkerFill: var(--bg);
