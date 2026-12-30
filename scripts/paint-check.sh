@@ -30,7 +30,8 @@ check() { # name, window title
 }
 guard() { [ "$(front)" = Markus ] || { echo "Markus is not the front app, so stopping before typing."; exit 2; }; }
 
-open -a "$app" "$work/tall.md"; sleep 4
+# Its own state folder keeps these tabs out of the real session, and old tabs out of this check.
+open -a "$app" --env MARKUS_STATE_DIR="$work/state" "$work/tall.md"; sleep 4
 for _ in 1 2 3 4 5 6; do osascript -e 'tell application "Markus" to activate' 2>/dev/null || true; sleep 1; [ "$(front)" = Markus ] && break; done
 guard
 
