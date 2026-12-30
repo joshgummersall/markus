@@ -305,42 +305,59 @@ const markus = (() => {
 
   const SVG_DATA = "data:image/svg+xml,";
 
-  // The drawing is an image, so nothing in it can run, load anything or change the page. It holds the
-  // theme, so it follows light and dark by itself.
+  const darkScheme = matchMedia("(prefers-color-scheme: dark)");
+  const drawings = new WeakMap(); // The SVG element behind each diagram's image.
+
+  // The drawing is an image, so nothing in it can run, load anything or change the page.
   function diagramImage({ svg, width }) {
     const drawing = new DOMParser().parseFromString(svg, "image/svg+xml").documentElement;
-    const style = document.createElementNS("http://www.w3.org/2000/svg", "style");
-    style.textContent = DIAGRAM_STYLE + document.getElementById("theme").textContent;
-    drawing.prepend(style);
+    drawing.prepend(document.createElementNS("http://www.w3.org/2000/svg", "style"));
     colorText(drawing);
     const image = document.createElement("img");
     image.alt = "Diagram";
     image.width = Math.ceil(width);
-    image.src = SVG_DATA + encodeURIComponent(new XMLSerializer().serializeToString(drawing));
+    drawings.set(image, drawing);
+    image.src = diagramSource(drawing, darkScheme.matches);
     return image;
+  }
+
+  // WebKit first paints an SVG image in light colors, even on a dark page. So the image does not ask
+  // for the color scheme: its copy of the theme has the answer written in.
+  function diagramSource(drawing, dark) {
+    const [always, never] = ["(min-width: 0px)", "(max-width: 0px)"];
+    drawing.firstChild.textContent = (DIAGRAM_STYLE + document.getElementById("theme").textContent)
+      .replace(/\(\s*prefers-color-scheme\s*:\s*dark\s*\)/gi, dark ? always : never)
+      .replace(/\(\s*prefers-color-scheme\s*:\s*light\s*\)/gi, dark ? never : always);
+    return SVG_DATA + encodeURIComponent(new XMLSerializer().serializeToString(drawing));
+  }
+
+  function recolorDiagrams() {
+    for (const image of document.querySelectorAll(".markus-diagram > img:not(.markus-print)")) {
+      image.src = diagramSource(drawings.get(image), darkScheme.matches);
+    }
   }
 
   // Without a result, the block shows its source.
   async function showDiagram(code, result) {
     const frame = code.closest(".markus-code");
+    const { matches: dark } = darkScheme;
     let image = null;
     try {
       image = result && diagramImage(result);
       await image?.decode();
     } catch { image = null; }
     keepPlace(frame, () => setDiagram(frame, image));
+    if (dark !== darkScheme.matches) recolorDiagrams(); // It changed while the image was decoding.
     refreshFind();
   }
 
-  // Paper is light, but an image keeps the dark colors of the screen. So each diagram gets a copy
-  // that is always light, which only print shows.
+  // Paper is light, but an image has the colors of the screen. So each diagram gets a copy that is
+  // always light, which only print shows.
   async function addPrintedDiagrams() {
     const copies = [...document.querySelectorAll(".markus-diagram > img:only-of-type")].map((image) => {
       const copy = image.cloneNode();
       copy.className = "markus-print";
-      copy.src = SVG_DATA + encodeURIComponent(decodeURIComponent(image.src.slice(SVG_DATA.length))
-        .replace(/\(\s*prefers-color-scheme\s*:\s*dark\s*\)/gi, "(max-width: 0px)")
-        .replace(/\(\s*prefers-color-scheme\s*:\s*light\s*\)/gi, "(min-width: 0px)"));
+      copy.src = diagramSource(drawings.get(image), false);
       image.after(copy);
       return copy.decode().catch(() => copy.remove());
     });
@@ -984,7 +1001,7 @@ const markus = (() => {
   }
   document.addEventListener("mousedown", () => { hideHints(); clearFind(); });
   window.addEventListener("resize", () => { hideHints(); keepTopBlock(); watchSection(); });
-  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", reportBackground);
+  darkScheme.addEventListener("change", () => { reportBackground(); recolorDiagrams(); });
   reportBackground();
 
   return {

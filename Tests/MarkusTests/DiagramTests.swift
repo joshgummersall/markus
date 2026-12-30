@@ -158,4 +158,56 @@ import WebKit
         }
         #expect(try await drawing(on: page).contains("#123456"))
     }
+
+    private let sequence = """
+        ```mermaid
+        sequenceDiagram
+          participant A as Alice
+          participant B as Bob
+          A->>B: Hello
+          Note over A,B: A note
+          loop Every minute
+            B-->>A: Reply
+          end
+          alt ok
+            A->>B: Yes
+          end
+        ```
+
+
+        """
+
+    /// The share of the shown diagram's pixels that are light, from 0 to 1.
+    private func lightShare(on page: PageHarness) async throws -> Double {
+        let box = try #require(try await page.run("""
+            const { left, top, width, height } = document.querySelector(".markus-diagram > img").getBoundingClientRect();
+            return [left, top, width, Math.min(height, innerHeight - top)];
+            """) as? [Double])
+        let configuration = WKSnapshotConfiguration()
+        configuration.rect = CGRect(x: box[0], y: box[1], width: box[2], height: box[3])
+        let image = try await page.webView.takeSnapshot(configuration: configuration)
+        let picture = try #require(image.cgImage(forProposedRect: nil, context: nil, hints: nil))
+        var pixels = [UInt8](repeating: 0, count: picture.width * picture.height)
+        let context = try #require(CGContext(
+            data: &pixels, width: picture.width, height: picture.height, bitsPerComponent: 8, bytesPerRow: picture.width,
+            space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue))
+        context.draw(picture, in: CGRect(x: 0, y: 0, width: picture.width, height: picture.height))
+        return Double(pixels.count { $0 > 178 }) / Double(pixels.count)
+    }
+
+    @Test(arguments: [true, false]) func firstPaintHasTheColorsOfThePage(isSequence: Bool) async throws {
+        let page = try await PageHarness(styled: true)
+        page.webView.appearance = NSAppearance(named: .darkAqua)
+        try await page.render(String(repeating: "Text.\n\n", count: 100) + (isSequence ? sequence : flow))
+        try await page.run("window.scrollTo(0, document.documentElement.scrollHeight)")
+        try await waitForDiagrams(1, on: page)
+        try await page.run("document.querySelector('.markus-diagram').scrollIntoView()")
+        // On a dark page only the letters and lines are light.
+        let dark = try await lightShare(on: page)
+        #expect(dark > 0.002 && dark < 0.2, "\(dark) of the diagram is light")
+
+        page.webView.appearance = NSAppearance(named: .aqua)
+        for _ in 0..<100 where try await lightShare(on: page) < 0.7 { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(try await lightShare(on: page) > 0.7)
+    }
 }
