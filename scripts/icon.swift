@@ -16,7 +16,9 @@ func draw(_ pixels: Int) -> Data {
     NSGradient(starting: NSColor(red: 0.16, green: 0.19, blue: 0.25, alpha: 1),
                ending: NSColor(red: 0.27, green: 0.32, blue: 0.41, alpha: 1))!.draw(in: tile, angle: 90)
 
-    let font = NSFont(name: "NewYork-Bold", size: 560) ?? NSFont(name: "Georgia-Bold", size: 560)!
+    guard let font = NSFont(name: "iAWriterMonoS-Bold", size: 560) else {
+        fatalError("Install the icon's font first: brew install --cask font-ia-writer-mono")
+    }
     let letter = NSAttributedString(string: "M", attributes: [.font: font, .foregroundColor: NSColor.white])
     let size = letter.size()
     letter.draw(at: NSPoint(x: 512 - size.width / 2, y: 560 - size.height / 2))
