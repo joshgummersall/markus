@@ -4,6 +4,11 @@ import AppKit
 let folder = URL(filePath: "Markus.iconset")
 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
 
+/// The colors are from Resources/themes/writer.css.
+func color(_ hex: Int) -> NSColor {
+    NSColor(red: CGFloat(hex >> 16) / 255, green: CGFloat(hex >> 8 & 255) / 255, blue: CGFloat(hex & 255) / 255, alpha: 1)
+}
+
 func draw(_ pixels: Int) -> Data {
     let bitmap = NSBitmapImageRep(
         bitmapDataPlanes: nil, pixelsWide: pixels, pixelsHigh: pixels, bitsPerSample: 8, samplesPerPixel: 4,
@@ -13,16 +18,17 @@ func draw(_ pixels: Int) -> Data {
     NSGraphicsContext.current!.cgContext.scaleBy(x: scale, y: scale)
 
     let tile = NSBezierPath(roundedRect: NSRect(x: 100, y: 100, width: 824, height: 824), xRadius: 185, yRadius: 185)
-    NSGradient(starting: NSColor(red: 0.16, green: 0.19, blue: 0.25, alpha: 1),
-               ending: NSColor(red: 0.27, green: 0.32, blue: 0.41, alpha: 1))!.draw(in: tile, angle: 90)
+    NSGradient(starting: color(0x1a1a1a), ending: color(0x363636))!.draw(in: tile, angle: 90)
 
-    let font = NSFont(name: "NewYork-Bold", size: 560) ?? NSFont(name: "Georgia-Bold", size: 560)!
-    let letter = NSAttributedString(string: "M", attributes: [.font: font, .foregroundColor: NSColor.white])
-    let size = letter.size()
-    letter.draw(at: NSPoint(x: 512 - size.width / 2, y: 560 - size.height / 2))
+    // At this size the M is as wide as the bar.
+    guard let font = NSFont(name: "iAWriterQuattroS-Bold", size: 662) else {
+        fatalError("Install the icon's font first: brew install --cask font-ia-writer-quattro")
+    }
+    let letter = NSAttributedString(string: "M", attributes: [.font: font, .foregroundColor: color(0xf7f7f7)])
+    letter.draw(at: NSPoint(x: 512 - letter.size().width / 2, y: 321 + font.descender))
 
-    NSColor(red: 0.95, green: 0.62, blue: 0.32, alpha: 1).setFill()
-    NSBezierPath(roundedRect: NSRect(x: 292, y: 270, width: 440, height: 44), xRadius: 22, yRadius: 22).fill()
+    color(0x14b1e7).setFill()
+    NSBezierPath(roundedRect: NSRect(x: 292, y: 241, width: 440, height: 44), xRadius: 22, yRadius: 22).fill()
     return bitmap.representation(using: .png, properties: [:])!
 }
 
