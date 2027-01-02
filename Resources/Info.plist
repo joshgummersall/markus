@@ -13,7 +13,6 @@
   <key>LSApplicationCategoryType</key><string>public.app-category.productivity</string>
   <key>NSPrincipalClass</key><string>NSApplication</string>
   <key>NSHighResolutionCapable</key><true/>
-  <key>NSHumanReadableCopyright</key><string>Copyright © 2026 Joshua Gummersall. MIT License.</string>
   <!-- Lets documents show images from http: addresses. -->
   <key>NSAppTransportSecurity</key>
   <dict><key>NSAllowsArbitraryLoadsInWebContent</key><true/></dict>
