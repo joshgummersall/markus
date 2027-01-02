@@ -5,6 +5,19 @@ extension AppDelegate: NSMenuDelegate {
     private static let recentMenu = "Open Recent"
     private static let themeMenu = "Theme"
 
+    @objc func showAbout() {
+        let center = NSMutableParagraphStyle()
+        center.alignment = .center
+        let style: [NSAttributedString.Key: Any] = [
+            .font: NSFont.systemFont(ofSize: NSFont.smallSystemFontSize),
+            .foregroundColor: NSColor.labelColor, .paragraphStyle: center,
+        ]
+        let credits = NSMutableAttributedString(string: "Made by Josh Gummersall\n", attributes: style)
+        let link = style.merging([.link: URL(string: "https://standardlabs.dev")!]) { $1 }
+        credits.append(NSAttributedString(string: "standardlabs.dev", attributes: link))
+        NSApp.orderFrontStandardAboutPanel(options: [.credits: credits])
+    }
+
     func makeMenu() -> NSMenu {
         let bar = NSMenu()
         func add(_ title: String, _ items: [NSMenuItem]) {
@@ -18,7 +31,7 @@ extension AppDelegate: NSMenuDelegate {
 
         let hideOthers = item("Hide Others", #selector(NSApplication.hideOtherApplications), "h", [.command, .option])
         add("Markus", [
-            item("About Markus", #selector(NSApplication.orderFrontStandardAboutPanel(_:))), .separator(),
+            item("About Markus", #selector(showAbout)), .separator(),
             item("Settings…", #selector(openSettings), ","), .separator(),
             item("Hide Markus", #selector(NSApplication.hide), "h"), hideOthers,
             item("Show All", #selector(NSApplication.unhideAllApplications)), .separator(),
