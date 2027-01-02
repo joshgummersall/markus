@@ -126,7 +126,7 @@ final class TemporaryFolder {
         #expect(Theme.rgb(hex: "red") == nil)
         #expect(Theme.fontFamilies(in: "\"iA Writer Quattro V\", 'IBM Plex Mono', ui-monospace, Menlo, monospace")
             == ["iA Writer Quattro V", "IBM Plex Mono", "Menlo"])
-        #expect(Theme.title("writer") == "Writer")
+        #expect(Theme.title("markus") == "Markus")
         #expect(Theme.title("solarized-dark") == "Solarized Dark")
     }
 
@@ -380,7 +380,7 @@ final class TemporaryFolder {
     @Test func builtInThemesLoadNothing() throws {
         let folder = URL(filePath: #filePath).appending(path: "../../../Resources/themes").standardizedFileURL
         let names = Theme.names(in: folder)
-        #expect(names == ["writer"])
+        #expect(names == ["markus"])
         for name in names {
             let css = try String(contentsOf: folder.appending(path: name + ".css"), encoding: .utf8)
             #expect(!Theme.loadsResources(css), "\(name)")
