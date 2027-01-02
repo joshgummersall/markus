@@ -41,6 +41,7 @@ a { color: var(--link); text-decoration: underline; text-decoration-color: var(-
 a:hover { color: var(--accent); }
 sup a { text-decoration: none; color: var(--muted); }
 ::marker { color: var(--muted); }
+input { accent-color: var(--accent); }
 img { max-width: 100%; height: auto; vertical-align: middle; }
 hr { width: 5em; border: 0; border-top: 1px solid var(--border); margin: 3em auto; }
 blockquote { padding: 0 1em; border-left: 2px solid var(--accent); }
