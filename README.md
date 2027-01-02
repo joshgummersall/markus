@@ -63,54 +63,21 @@ brew install --cask font-ia-writer-quattro font-ia-writer-mono
 
 ## Use
 
-Open files from Finder, by dropping them on the window, with ⌘O (recent files) or ⇧⌘O (any file), or with `markus notes.md`. `markus notes.md:42` opens a file at the block that holds line 42, and `markus README.md#install` opens it at a heading. Markus opens Markdown files only.
-
-A file you choose in Markus opens in the current tab, or in a new tab with Shift. A file from outside, such as from Finder or `markus`, opens in a new tab.
-
-| Action | Keys |
-|---|---|
-| Back, forward | ⌘[ and ⌘], or the mouse's back and forward buttons |
-| Open a link or a recent file in a new tab | ⌘-click |
-| Open a link in a background tab | Middle-click |
-| Reopen a closed tab | ⇧⌘T |
-| New tab, new window | ⌘T, ⌘N (or drag a tab out) |
-| Previous tab, next tab | ⇧⌘[ and ⇧⌘] |
-| Go to a tab | ⌘1 to ⌘9 |
-| Find a recent file by name or folder | ⌘O, then Return for the same tab or ⇧Return for a new tab |
-| Browse for a file | ⇧⌘O, then hold Shift as you open it for a new tab |
-| Find an open file by name or folder | ⌘P |
-| Find, next, previous | ⌘F, ⌘G, ⇧⌘G |
-| Show the outline and move into it, or hide it | ⌘B |
-| Choose a theme | ⇧⌘C |
-| Switch between Match System, Light and Dark | ⇧⌘A |
-| Save a copy somewhere else | ⌘S |
-| Open in your editor | ⌘E |
-
-Vim-style keys also work. Press `?`, or choose Help > Keyboard Shortcuts, to see every shortcut in the app.
+Open files from Finder, by dropping them on the window, or with `markus notes.md`. `markus notes.md:42` opens a file at line 42, and `markus README.md#install` opens it at a heading.
 
 | Keys | Action |
 |---|---|
-| `j` `k`, `ctrl+d` `ctrl+u`, `ctrl+f` `ctrl+b` | Scroll a step, half a page, a page |
-| `gg` `G`, `]]` `[[` | Top and bottom, next and previous heading |
-| `H` `L` | Back, forward |
-| `f` `F` | Follow a link by typing its label, in a background tab. After `f`, Shift with the label opens a new tab and goes to it |
-| `/` `n` `N`, `esc` | Find (smart case), next, previous, clear the highlight. `ctrl+[` is also `esc` |
-| `gt` `gT`, and `3gt` | Next and previous tab, go to tab 3 |
-| `x` `X` | Close the tab, reopen a closed tab |
-| `gO` | Show the outline and move into it |
-| `ctrl+g`, `yy` | Show, copy the file's full path |
-| `ctrl+j` `ctrl+k`, or `ctrl+n` `ctrl+p` | Move down and up in a picker (⌘O, ⌘P, ⇧⌘C) |
-| In the outline: `f`, `tab` `shift+tab`, `gg` `G`, `return`, `esc` | Jump to a heading by typing its label, move between headings, first and last heading, jump to the heading, leave |
+| ⌘O, ⌘P | Find a recent file, or an open one |
+| ⌘F or `/` | Find in the document |
+| ⌘B | Show the outline |
+| ⇧⌘C | Choose a theme |
+| ⌘E | Open in your editor |
+| `j` `k`, `gg` `G`, `]]` `[[` | Move as in Vim |
+| `f` | Follow a link by typing its label |
 
-To print a document or save it as a PDF, choose File > Print.
+Press `?` to see every shortcut.
 
-Links to Markdown files open in the same tab. Web links open in your browser. Other documents open in their default app. Folders, apps and other files that could run are only shown in Finder.
-
-A `mermaid` code block shows as a diagram, or as its source if Mermaid cannot read it. Copy copies the source. Diagrams use the theme's colors and font, so Markus ignores a `theme` set in the diagram, but keeps colors from `style` and `classDef`. Links in diagrams do not work, and Find does not search diagrams.
-
-Scripts in documents never run. Footnotes show as plain text [for now](https://github.com/joshgummersall/markus/issues/1).
-
-The first time you open each new version, macOS asks again whether Markus may read folders such as Documents.
+Scripts in documents never run. Footnotes show as plain text [for now](https://github.com/joshgummersall/markus/issues/1). The first time you open each new version, macOS asks again whether Markus may read folders such as Documents.
 
 ## With coding agents
 
@@ -147,7 +114,7 @@ Markus never edits this file, so it is safe to keep in chezmoi or another dotfil
 
 ## Themes
 
-Markus comes with Writer, modeled on iA Writer. Press ⇧⌘C to choose a theme. To keep one, set `theme` in the settings file.
+Markus comes with Writer, modeled on [iA Writer](https://ia.net/writer). Press ⇧⌘C to choose a theme. To keep one, set `theme` in the settings file.
 
 To add your own, put a `.css` file in `~/.config/markus/themes/`. Start from [writer.css](Resources/themes/writer.css). A theme needs only colors; the typography comes from [base.css](Resources/web/base.css) unless the theme changes it. Markus does not load a theme that uses `url()` for anything but `data:`, because such a theme could send details of your documents to a server.
 
@@ -172,6 +139,10 @@ scripts/benchmark.sh    # measures the performance targets in AGENTS.md
 To release, set `VERSION`, commit, and push a matching tag such as `v0.2.0`. GitHub Actions builds the app, publishes it, and updates the [Homebrew tap](https://github.com/joshgummersall/homebrew-markus).
 
 `Sources/MarkusCore` holds everything that works without a window. `Sources/Markus` is the AppKit app. `Resources/web` is the page that shows a document. See [ROADMAP.md](ROADMAP.md) for what is next.
+
+## Credits
+
+The design of Markus is inspired by [iA Writer](https://ia.net/writer), a lovely app for writing Markdown. Markus is not affiliated with iA.
 
 ## License
 
