@@ -1,6 +1,15 @@
-# Markus
+<p align="center"><img src="docs/images/icon.png" width="128" alt="The Markus icon"></p>
 
-A fast, native Mac app for reading Markdown.
+<h1 align="center">Markus</h1>
+
+<p align="center">A fast, native Mac app for reading Markdown.</p>
+
+<p align="center"><a href="#install">Install</a> · <a href="#use">Use</a> · <a href="#settings">Settings</a> · <a href="#themes">Themes</a></p>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/document-dark.webp">
+  <img src="docs/images/document-light.webp" alt="A document in Markus, with tabs, the outline, a task list, highlighted code and a table">
+</picture>
 
 - Live reload that keeps your place
 - Native tabs, with back and forward history in each tab
@@ -9,6 +18,31 @@ A fast, native Mac app for reading Markdown.
 - [Mermaid](https://mermaid.js.org) diagrams, in the colors of the theme
 - YAML front matter shown as a code block above the document
 - Read-only: ⌘E opens the file in your editor
+
+<table>
+<tr>
+<td width="50%">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/diagram-dark.webp">
+  <img src="docs/images/diagram-light.webp" alt="A Mermaid sequence diagram in Markus">
+</picture>
+
+</td>
+<td width="50%">
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/links-dark.webp">
+  <img src="docs/images/links-light.webp" alt="A list of links in Markus, each with a letter to type">
+</picture>
+
+</td>
+</tr>
+<tr>
+<td align="center">Mermaid diagrams match the theme</td>
+<td align="center">Press <code>f</code>, then type a label, to follow a link</td>
+</tr>
+</table>
 
 ## Install
 
