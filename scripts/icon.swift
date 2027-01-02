@@ -4,7 +4,7 @@ import AppKit
 let folder = URL(filePath: "Markus.iconset")
 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
 
-/// The colors are from Resources/themes/writer.css.
+/// The colors are from Resources/themes/markus.css.
 func color(_ hex: Int) -> NSColor {
     NSColor(red: CGFloat(hex >> 16) / 255, green: CGFloat(hex >> 8 & 255) / 255, blue: CGFloat(hex & 255) / 255, alpha: 1)
 }

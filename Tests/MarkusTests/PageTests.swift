@@ -31,7 +31,7 @@ final class PageHarness: NSObject, WKNavigationDelegate, WKScriptMessageHandler 
         webView.navigationDelegate = self
         let shell = PageShell.html(
             try read("page.html").replacing("/*BASE*/", with: styled ? try read("base.css") : ""),
-            css: styled ? try read("../themes/writer.css") : "", remoteImages: remoteImages)
+            css: styled ? try read("../themes/markus.css") : "", remoteImages: remoteImages)
         await withCheckedContinuation {
             loaded = $0
             webView.loadHTMLString(shell, baseURL: nil)

@@ -7,7 +7,7 @@ public enum Appearance: String, Codable, CaseIterable, Sendable {
 
 /// The user's settings. Markus reads this file and never changes it.
 public struct Config: Equatable, Sendable {
-    public var theme = "writer"
+    public var theme = "markus"
     public var appearance = Appearance.system
     public var zoom = 1.0
     public var editor = "default"
@@ -104,9 +104,9 @@ public struct Config: Equatable, Sendable {
         remote_images = true
 
         [view]
-        # "writer",
+        # "markus",
         # or the name of a file in themes/ without ".css"
-        theme = "writer"
+        theme = "markus"
 
         # "system", "light" or "dark"
         appearance = "system"

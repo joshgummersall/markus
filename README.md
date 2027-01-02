@@ -97,7 +97,7 @@ editor = "default"      # or an app name, such as "VimR"
 remote_images = true
 
 [view]
-theme = "writer"        # or the name of your own theme
+theme = "markus"        # or the name of your own theme
 appearance = "system"   # or "light", "dark"
 zoom = 1.0
 outline = false         # true shows the outline in each new tab
@@ -108,15 +108,15 @@ base = "Charter, Georgia, serif"                # optional: replaces the theme's
 mono = "JetBrains Mono, Menlo, monospace"       # optional: replaces the code font
 ```
 
-Keys must come before the first `[table]` header, or they belong to that table. `base` and `mono` are lists of font names, like a CSS `font-family`. Markus uses the first one you have installed, in the document, the outline and the home page. Without them, the theme's fonts apply, and Writer uses iA's.
+Keys must come before the first `[table]` header, or they belong to that table. `base` and `mono` are lists of font names, like a CSS `font-family`. Markus uses the first one you have installed, in the document, the outline and the home page. Without them, the theme's fonts apply, and the built-in theme uses iA's.
 
 Markus never edits this file, so it is safe to keep in chezmoi or another dotfile manager. Choices in the View menu last until you quit. Open tabs and other state are in `~/Library/Application Support/Markus`.
 
 ## Themes
 
-Markus comes with Writer, modeled on [iA Writer](https://ia.net/writer). Press ⇧⌘C to choose a theme. To keep one, set `theme` in the settings file.
+Markus comes with one theme, also called Markus. Press ⇧⌘C to choose a theme. To keep one, set `theme` in the settings file.
 
-To add your own, put a `.css` file in `~/.config/markus/themes/`. Start from [writer.css](Resources/themes/writer.css). A theme needs only colors; the typography comes from [base.css](Resources/web/base.css) unless the theme changes it. Markus does not load a theme that uses `url()` for anything but `data:`, because such a theme could send details of your documents to a server.
+To add your own, put a `.css` file in `~/.config/markus/themes/`. Start from [markus.css](Resources/themes/markus.css). A theme needs only colors; the typography comes from [base.css](Resources/web/base.css) unless the theme changes it. Markus does not load a theme that uses `url()` for anything but `data:`, because such a theme could send details of your documents to a server.
 
 The [markus-theme](.claude/skills/markus-theme/SKILL.md) skill lets Claude Code make a theme from a terminal color scheme, an editor theme or a screenshot. It is available inside this repository. To use it anywhere:
 

@@ -62,6 +62,8 @@ final class Settings {
         }
         do {
             file = try Config(toml: String(contentsOf: Paths.settings, encoding: .utf8))
+            // The built-in theme was once called "writer", and settings files made then still name it.
+            if file.theme == "writer", !Theme.names(in: Paths.userThemes).contains("writer") { file.theme = "markus" }
         } catch {
             fileProblem = "config.toml: \(error)"
         }
@@ -85,7 +87,7 @@ final class Settings {
         } else {
             problem = problem ?? "Theme “\(config.theme)” was not found in \(Paths.userThemes.path)"
             if themeSource.isEmpty {
-                let fallback = Paths.builtInThemes.appending(path: "writer.css")
+                let fallback = Paths.builtInThemes.appending(path: "markus.css")
                 themeSource = (try? String(contentsOf: fallback, encoding: .utf8)) ?? ""
             }
         }
