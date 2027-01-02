@@ -27,7 +27,7 @@ func draw(_ pixels: Int) -> Data {
     let letter = NSAttributedString(string: "M", attributes: [.font: font, .foregroundColor: color(0xf7f7f7)])
     letter.draw(at: NSPoint(x: 512 - letter.size().width / 2, y: 321 + font.descender))
 
-    color(0x14b1e7).setFill()
+    color(0xf0692a).setFill()
     NSBezierPath(roundedRect: NSRect(x: 292, y: 241, width: 440, height: 44), xRadius: 22, yRadius: 22).fill()
     return bitmap.representation(using: .png, properties: [:])!
 }
